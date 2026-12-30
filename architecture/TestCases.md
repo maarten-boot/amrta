@@ -26,7 +26,7 @@ All pending until code exists.
 ## Chunking / identity
 - T-20 → S-2.1 — insert 1 byte at start of 10 MiB file: ≥ 95 % chunks reused — `TestShiftResistance` — **pass**
 - T-21 → S-2.1 — chunk sizes within min/max; deterministic across runs/machines (test vectors) — `TestBoundsAndAverage`, `TestReaderIndependence`, `TestGolden`, `FuzzChunker` — **pass**
-- T-22 → S-2.3 — JPEG/zip/random → `compressed`; text/binary ELF → `default`; misnamed file classified by content — unit
+- T-22 → S-2.3 — JPEG/zip/random → `compressed`; text/binary ELF → `default`; misnamed file classified by content — `TestClassify`, `TestEntropy`, `TestEntropyGolden`, `FuzzClassify` (unit) — **pass**
 - T-23 → S-2.4 — two clients same file → identical chunk list — int
 - T-24 → S-2.5 — key matches reference SHA-256/BLAKE3 vectors — `TestSumVectors` — **pass**
 - T-25 → S-2.7 — empty file zero chunks; tiny file one chunk — `TestSmallInputs` — **pass**
@@ -35,7 +35,10 @@ All pending until code exists.
 - T-27 → S-2.2 — fixed chunker sizes; invalid params rejected — `TestFixed`, `TestValidate` — **pass**
 
 ## Compression
-- T-30 → S-3.2 — class `compressed` never zstd'd; incompressible chunk stored raw — unit
+- T-30 → S-3.2 — class `compressed` never zstd'd; incompressible chunk stored raw — `TestIncompressible` (unit); class `compressed` skip enforced in pipeline (M2) — **pass**
+- T-32 → S-2.3 — entropy/classification identical on amd64 and arm64 (goldens) — CI job `test-arm64` — pending first run
+- T-33 → S-3.1, S-4.6 — zstd output deterministic (golden, concurrent) — `TestGolden`, `TestDeterministicConcurrent` — **pass**
+- T-34 → S-3 — zstd round trip; size mismatch, corruption, unknown algorithm rejected; fuzz — `TestRoundTrip`, `TestErrors`, `FuzzRoundTrip`, `FuzzDecompress` — **pass**
 - T-31 → S-3.3 — pipeline order compress→encrypt asserted — unit
 
 ## Privacy / crypto

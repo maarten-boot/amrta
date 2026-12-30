@@ -40,7 +40,7 @@ Terms:
 ## S-2 Chunking and identity
 - S-2.1 Content-defined chunking (FastCDC) default.
 - S-2.2 Fixed-size chunking option, by path rule (VM images, DB files).
-- S-2.3 File class decided by content: magic bytes, then compressibility probe (zstd on 64 KiB sample; saving < 3 % → "compressed").
+- S-2.3 File class decided by content, never by name: magic bytes of compressed formats, then byte entropy of the first 64 KiB ≥ 7.95 bits/byte → "compressed". Entropy computed in integer fixed point (identical on every platform); samples < 16 KiB → "default". (O-8, ADR-0003)
 - S-2.4 Chunk params per class fixed per repo, never per client (so cross-client dedup holds). Defaults:
   - `default`: CDC min 4 KiB / avg 16 KiB / max 64 KiB, zstd.
   - `compressed`: CDC min 64 KiB / avg 256 KiB / max 1 MiB, no compression.
@@ -110,6 +110,7 @@ Terms:
 - S-10.1 `check` (server): index ↔ packs consistency, ciphertext IDs for shared blocks.
 - S-10.2 `check --read-data` (client): download, decrypt, verify sample % or all.
 - S-10.3 Every object carries format version and checksum.
+- S-10.4 Metadata objects (file records, trees, snapshots) encoded as deterministic CBOR (RFC 8949 core deterministic encoding). (O-9)
 
 ## S-11 CLI and config
 - S-11.1 Client CLI `amrta`: `init`, `backup`, `snapshots`, `ls`, `find`, `diff`, `restore`, `forget`, `check`, `key`, `stats`.

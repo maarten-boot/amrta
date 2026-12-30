@@ -15,3 +15,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `internal/hash`: content key `[SHA-256, BLAKE3, len]` (ADR-0002).
 - `internal/chunker`: FastCDC + fixed-size chunker, frozen cut rule with golden tests (ADR-0002).
 - Fuzz job in CI (`make fuzz`).
+- `internal/classify`: content classifier (magic bytes + integer fixed-point byte entropy) (ADR-0003).
+- `internal/compress`: deterministic zstd wrapper with size-checked decoding (ADR-0003).
+- CI job `test-arm64`.

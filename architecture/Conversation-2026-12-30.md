@@ -80,3 +80,10 @@
 - Fuzz found ParseKey accepting uppercase hex → canonical lowercase only; regression corpus committed.
 - Fuzz CI job added. Deps bumped to latest (cpuid v2.4.2, x/sys v0.51.0). ADR-0002 accepted. `make ci` green, core coverage 98.5 %.
 - Open for user: O-8 classifier probe, O-9 serialization.
+
+## M1b
+- User pushed 9b02ee5 (CI 5/5 green incl. fuzz). Decisions: O-8 entropy, O-9 CBOR.
+- internal/classify: magic list + integer fixed-point entropy (random 7.997, text 4.31 bits/byte); goldens.
+- internal/compress: klauspost zstd v1.21.0, deterministic encoder, golden output, size-checked decode, fuzz.
+- Finding: shared-mode block ID = BLAKE3(ciphertext) ⇒ compression must be byte-identical across clients ⇒ proposed Spec S-3.4 (zstd settings fixed per repo). Awaiting OK.
+- CI job test-arm64 (ubuntu-24.04-arm) to check goldens on arm64. Spec S-2.3 (entropy), S-10.4 (CBOR) updated. ADR-0003.
