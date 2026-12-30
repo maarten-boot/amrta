@@ -8,10 +8,10 @@ Snapshot 2026-12-30, after Crosscheck-2026-12-30-01.
 - Code: skeleton `cmd/amrta`, `cmd/amrta-server`, `internal/{cli,version,exitcode}`.
 
 ## Stopped at
-- Crosscheck 01 fixes X-1..X-6, I-1..I-3 applied (local commit, push pending). Open: I-4 branch protection (user), O-7.
+- M0 complete; crosscheck 01 fixes pushed, CI green (run 52805566819). Open: I-4 branch protection (user), O-7.
 
 ## Next
-1. Verify CI after push (lint now via `make lint`; new jobs: actionlint, coverage gate, cross build).
+1. (CI verified green.)
 2. M1 core library: FastCDC, hashing, classifier, zstd, crypto, object formats, fuzz job.
 3. Decide O-7 (CLI library) before M3.
 
