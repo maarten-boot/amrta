@@ -6,12 +6,17 @@ Production-quality v1. Milestones in order; each ends with crosscheck + Handover
 - Repo init, process docs, project CLAUDE.md.
 - Spec v1 draft 1.
 
-## M0 Foundations
-- Go module, layout: `cmd/amrta`, `cmd/amrta-server`, `internal/...`, `pkg/format`.
-- Makefile (`-j2`), golangci-lint, gofumpt, govulncheck, go-licenses check (S-20.10).
-- CI GitHub Actions, SHA-pinned (S-0.1): lint, test, race, fuzz-smoke, build.
-- ~~Decide O-1 (index engine)~~ done: Pebble.
-- ADR folder `architecture/adr/` for key decisions.
+## M0 Foundations — done locally 2026-12-30 (CI run on GitHub pending)
+- [x] Go module `github.com/maarten-boot/amrta`, go 1.27 / toolchain go1.27.5.
+- [x] Layout: `cmd/amrta`, `cmd/amrta-server`, `internal/{cli,version,exitcode}`.
+- [x] Pinned dev tools in `tools/go.mod` (`go tool`): golangci-lint v2.16.0, gofumpt v0.12.0, govulncheck v1.1.4, go-licenses v2.0.1.
+- [x] Makefile (`GOFLAGS=-p=2`, `CGO_ENABLED=0`): build, test, race, cover, fmt, lint, vuln, licenses, checks, ci.
+- [x] CI `.github/workflows/ci.yml`, all actions SHA-pinned (S-0.1): checks, lint, test+race+build, security (govulncheck, licences).
+- [x] Dependabot for actions + gomod (keeps SHA pins current).
+- [x] Scripts: `check-pinned-actions.sh` (T-1), `check-spdx.sh` (T-113).
+- [x] Pebble chosen (ADR-0001). ADR folder `architecture/adr/`.
+- [ ] Fuzz-smoke CI job → added in M1 when first fuzz targets exist.
+- [ ] Confirm first CI run green on GitHub.
 
 ## M1 Core library (no I/O)
 - FastCDC chunker + fixed chunker (S-2.1, S-2.2).

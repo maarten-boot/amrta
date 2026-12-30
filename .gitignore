@@ -11,3 +11,5 @@
 .env.*
 # project temp dir
 /tmp/
+# build output
+/bin/

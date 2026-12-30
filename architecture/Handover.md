@@ -3,24 +3,32 @@
 Snapshot 2026-12-30.
 
 ## State
-- Spec v1 draft 1 done (architecture/Spec.md), Plan M0–M8 (architecture/Plan.md), TestCases T-1..T-112.
-- No code yet. Remote origin = github.com/maarten-boot/amrta (empty until first push).
+- Spec v1 (architecture/Spec.md), Plan M0–M8 (architecture/Plan.md), TestCases T-1..T-114.
+- Decisions: Pebble index (ADR-0001), MIT licence, Go 1.27 (toolchain go1.27.5), no CGO.
+- M0 done locally: skeleton `cmd/amrta`, `cmd/amrta-server`, `internal/{cli,version,exitcode}`; Makefile; tools/go.mod; CI; Dependabot.
 
 ## Stopped at
-- Spec/Plan done; O-1 = Pebble (ADR-0001), O-5 = MIT. Ready to start M0.
+- M0 committed locally; waiting for user push + first GitHub CI run.
 
 ## Next
-1. User review of Spec/Plan.
-2. M0: Go module, Makefile, lint, go-licenses, SHA-pinned CI.
+1. Verify CI run green (`gh run list -R maarten-boot/amrta`).
+2. Crosscheck suggested after M0.
+3. M1 core library: FastCDC, hashing, classifier, zstd, crypto, object formats, fuzz job in CI.
+
+## How to run
+- `make ci` (fmt-check, lint, test, race, vuln, licenses, checks, build). `make build` → bin/.
+- Tools via `go tool -modfile=tools/go.mod <tool>`.
 
 ## Read first
 1. CLAUDE.md
-2. architecture/Spec.md
-3. architecture/Plan.md
-4. architecture/Conversation-2026-12-30.md
+2. architecture/Plan.md
+3. architecture/Spec.md
+4. architecture/adr/0001-index-engine.md
+5. latest architecture/Conversation-*.md
 
 ## Gotchas
 - Test file is TestCases.md.
-- Shared-mode chunk params must be repo-fixed (cross-client dedup).
-- Index = Pebble v2, no CGO. Temp files in ./tmp (git-ignored). Claude cannot push: user runs `git push`, Claude verifies with gh read-only.
-- Confirm corrections before acting on user sentences with errors.
+- Shared-mode chunk params repo-fixed (cross-client dedup).
+- Temp files in ./tmp (git-ignored). Claude cannot push: user runs `git push`, Claude verifies with gh read-only.
+- `make race` needs CGO_ENABLED=1 (set inside target); everything else CGO off.
+- Go toolchain auto-downloads via GOTOOLCHAIN=auto.

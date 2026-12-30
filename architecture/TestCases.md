@@ -4,9 +4,12 @@ Format: `T-n → S-x.y` — description — level (unit/int/e2e/sys) — status.
 All pending until code exists.
 
 ## Process
-- T-1 → S-0.1 — every `uses:` in `.github/workflows/*` is 40-char SHA + version comment — CI grep — pending
+- T-1 → S-0.1 — every `uses:` in `.github/workflows/*` is 40-char SHA + version comment — `scripts/check-pinned-actions.sh` (CI job checks) — **pass** (local; negative case verified)
 - T-2 → S-0.3 — every UI colour pair ≥ 4.5:1 — unit — pending (v2 TUI)
 - T-3 → S-0.4 — contrast presets from config and interactively — unit — pending (v2)
+
+## CLI skeleton
+- T-114 → S-11.4 — `--version` exit 0; no args / unknown command / bad flag exit 3; `-h` exit 0 — unit `internal/cli` — **pass**
 
 ## Walk / metadata
 - T-10 → S-1.2 — `/proc`,`/sys`,`/dev`,`/run`,`/tmp` never entered; custom excludes honoured — int
@@ -76,5 +79,5 @@ All pending until code exists.
 ## Non-functional
 - T-110 → S-20.4 — throughput benchmarks meet targets — bench
 - T-111 → S-20.6 — client RSS < 512 MiB for 10 M files — bench
-- T-113 → S-20.10 — go-licenses: no GPL/AGPL/unknown deps; SPDX header in every .go file — CI
+- T-113 → S-20.10 — go-licenses: no GPL/AGPL/unknown deps; SPDX header in every .go file — `make licenses`, `scripts/check-spdx.sh` — **pass** (local)
 - T-112 → S-20.8 — coverage ≥ 85 % core; fuzz runs in CI — CI

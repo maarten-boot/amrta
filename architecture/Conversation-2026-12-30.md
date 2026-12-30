@@ -55,3 +55,10 @@
 - User: run index DB benchmark. Spike in ./tmp/dbbench (LMDB via PowerDNS/lmdb-go, Pebble v2, bbolt). Project dir is virtiofs → fsync timings not representative of server disk.
 - Benchmark done (1M, 10M keys). ADR-0001 proposes Pebble. Awaiting user decision.
 - User pushed e2a6996 (verified). User accepted Pebble; ADR-0001 accepted; Spec S-6.2, S-20.3 updated; ./tmp/dbbench removed.
+
+## M0
+- User pushed 1823127 (verified). Started M0.
+- Looked up latest action releases + commit SHAs via gh (read-only): checkout v7.0.1, setup-go v7.1.0, golangci-lint-action v10.0.0 (golangci-lint v2.16.0).
+- Non-action tools (govulncheck, go-licenses, gofumpt, golangci-lint) pinned as Go modules in tools/go.mod — verified by go.sum checksums, no commit-SHA form needed.
+- govulncheck flagged stdlib go1.26.8 (local) → moved to go 1.27 / toolchain go1.27.5 (latest stable). Now clean.
+- Skeleton CLI, version, exit codes; Makefile; lint config; CI; Dependabot; README. `make ci` all green locally.

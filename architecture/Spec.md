@@ -130,7 +130,7 @@ Terms:
 ## S-20 Non-functional
 - S-20.1 Linux first (x86_64, arm64). Other OS later.
 - S-20.2 Server self-hosted, no paid storage; recent Debian, Ubuntu, Rocky, Fedora (VM or hardware).
-- S-20.3 Language: Go, static binaries, no CGO.
+- S-20.3 Language: Go (≥ 1.27, toolchain pinned in go.mod), static binaries, no CGO.
 - S-20.4 Performance targets (reference: 4 cores, SSD, 1 Gbit):
   - first backup ≥ 200 MB/s chunk+hash+compress throughput (CPU bound);
   - incremental of 1 M unchanged files < 2 min (cache hit path);
