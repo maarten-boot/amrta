@@ -97,3 +97,10 @@
 - internal/crypt: keys.go (HKDF subkeys, Ed25519), envelope.go (v1 header, full/shared/meta, VerifyShared), keyfile.go (CBOR, Argon2id + recovery slots with checksum, bounded params).
 - Goldens cross-checked with independent Python HKDF/HMAC/Ed25519: match. Coverage 94.7 %; fuzz clean. Unlock 0.23 s; SealFull ~415 MB/s/core.
 - Deps: x/crypto v0.62.0, fxamacker/cbor v2.10.0. All licences permissive; Plan M7: ship third-party notices.
+
+## M1d
+- User pushed c1b7a16 (CI 6/6 green; crypto goldens match on arm64). Continue M1d.
+- internal/format: Config, Tree/Entry (bytes for names), Snapshot, RefList; deterministic CBOR.
+- Findings fixed during work: zero fields still encoded with omitempty (136 → 26 bytes with omitzero); file key with zero hashes passed validation; decoder accepted non-canonical forms → canonical-only decoding (re-encode must match).
+- Consequence documented (ADR-0005): any new field ⇒ new object version.
+- M1 complete locally. Crosscheck suggested.

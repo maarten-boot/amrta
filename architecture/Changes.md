@@ -19,3 +19,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `internal/compress`: deterministic zstd wrapper with size-checked decoding (ADR-0003).
 - CI job `test-arm64`.
 - `internal/crypt`: master key + HKDF subkeys, Ed25519 identity, key file with Argon2id passphrase and recovery slots, chunk envelope v1 (full / shared / meta) (ADR-0004).
+- `internal/format`: repository config, trees/entries, snapshots, ref lists in deterministic, canonical-only CBOR (ADR-0005).

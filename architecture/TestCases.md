@@ -13,6 +13,14 @@ All pending until code exists.
 
 - T-117 → S-0.1 — workflows pass actionlint — `make actionlint`, CI — **pass**
 
+## Formats (S-10.4, ADR-0005)
+- T-120 → S-10.4 — tree round trip, deterministic re-encoding, non-UTF-8 names preserved — `TestTreeRoundTrip` — **pass**
+- T-121 → S-10.4 — encoding frozen (golden) — `TestGolden` (format) — **pass**
+- T-122 → S-10.4 — non-canonical input (explicit zeros, unknown fields), wrong type, future version, garbage, oversize rejected; fuzz: accepted ⇒ canonical — `TestCrossTypeAndVersion`, `FuzzUnmarshal` — **pass**
+- T-123 → S-1.4–S-1.9 — entry consistency rules (names, type-specific fields, sizes vs chunks/holes, hardlink head/members, xattr order) — `TestEntryValidation`, `TestTreeValidation` — **pass**
+- T-124 → S-2.4, S-3.4 — repo config round trip and validation — `TestConfig` — **pass**
+- T-125 → S-8.5 — snapshot and reflist round trip, sort/dedup, validation — `TestSnapshot`, `TestRefList` — **pass**
+
 ## Walk / metadata
 - T-10 → S-1.2 — `/proc`,`/sys`,`/dev`,`/run`,`/tmp` never entered; custom excludes honoured — int
 - T-11 → S-1.3 — mount inside tree not crossed by default — sys (loop mount)

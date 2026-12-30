@@ -11,7 +11,7 @@ Snapshot 2026-12-30, after Crosscheck-2026-12-30-01.
 - M0 complete; crosscheck 01 fixes pushed, CI green (run 52805566819). Open: I-4 branch protection (user), O-7.
 
 ## M1 progress
-- M1a, M1b, M1c, M1e done. Next M1d: CBOR object formats (file record, tree, snapshot) + repo config (zstd settings S-3.4, chunk params S-2.4).
+- M1 complete (M1a–M1e). Next: crosscheck to close M1, then M2 (local end-to-end: packs, index, backup/restore to local repo).
 
 ## Next
 1. (CI verified green.)

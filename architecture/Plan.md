@@ -33,14 +33,15 @@ Production-quality v1. Milestones in order; each ends with crosscheck + Handover
 - [ ] I-4 branch protection on main (user, GitHub settings).
 - [ ] O-7 CLI library for M3.
 
-## M1 Core library (no I/O) — in progress
-Steps: M1a hash + chunker ✔ · M1b classifier + zstd ✔ · M1c crypto ✔ · M1d object formats · M1e fuzz CI job ✔
+## M1 Core library (no I/O) — done locally 2026-12-30
+Steps: M1a hash + chunker ✔ · M1b classifier + zstd ✔ · M1c crypto ✔ · M1d object formats ✔ · M1e fuzz CI job ✔
 - [x] M1a `internal/hash` Key `[SHA-256, BLAKE3, len]`, Hasher, binary/text forms (ADR-0002).
 - [x] M1a `internal/chunker` FastCDC + fixed, frozen gear table, golden tests (ADR-0002).
 - [x] M1e `scripts/fuzz.sh`, `make fuzz`, CI job `fuzz` (30 s per target).
 - [x] M1b `internal/classify` (magic + fixed-point entropy), `internal/compress` (deterministic zstd), arm64 CI test job (ADR-0003).
 - [x] M1c `internal/crypt`: key hierarchy, key file (passphrase + recovery slots, CBOR), envelopes full/shared/meta (ADR-0004 accepted).
-- [ ] M1d object formats (deterministic CBOR).
+- [x] M1d `internal/format`: Config, Tree/Entry, Snapshot, RefList; deterministic CBOR, canonical-only decoding (ADR-0005).
+- [ ] Crosscheck to close M1.
 - FastCDC chunker + fixed chunker (S-2.1, S-2.2).
 - Hashing `[SHA-256, BLAKE3, len]` (S-2.5), parallel pipeline.
 - Classifier: magic bytes + compressibility probe (S-2.3).

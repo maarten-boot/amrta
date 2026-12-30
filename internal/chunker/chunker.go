@@ -37,9 +37,10 @@ type Params struct {
 var (
 	DefaultParams    = Params{Min: 4 << 10, Avg: 16 << 10, Max: 64 << 10}
 	CompressedParams = Params{Min: 64 << 10, Avg: 256 << 10, Max: 1 << 20}
-	// DefaultFixedSize is the block size for fixed-size chunking.
-	DefaultFixedSize = 1 << 20
 )
+
+// DefaultFixedSize is the block size for fixed-size chunking.
+const DefaultFixedSize = 1 << 20
 
 // ErrParams reports invalid chunking parameters.
 var ErrParams = errors.New("chunker: invalid parameters")
