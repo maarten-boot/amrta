@@ -76,4 +76,4 @@ Production-quality v1. Milestones in order; each ends with crosscheck + Handover
 - O-3 Wire framing for SSH stdio: HTTP/2 over stdio vs own framing.
 - O-4 Group secret distribution for shared mode (admin-issued vs user-held).
 - O-5 Licence (e.g. Apache-2.0, GPL-3.0, AGPL-3.0).
-- O-6 Remote: https://github.com/maarten-boot/amrta (created 2026-12-30); visibility TBD.
+- O-6 Remote: https://github.com/maarten-boot/amrta (created 2026-12-30); PUBLIC.
