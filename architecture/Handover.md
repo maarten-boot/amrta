@@ -7,11 +7,11 @@ Snapshot 2026-12-30.
 - No code yet. Remote origin = github.com/maarten-boot/amrta (empty until first push).
 
 ## Stopped at
-- Spec/Plan written; awaiting user review + answers to open questions O-1..O-5.
+- Spec/Plan done; O-1 = Pebble (ADR-0001), O-5 = MIT. Ready to start M0.
 
 ## Next
 1. User review of Spec/Plan.
-2. M0: Go module, Makefile, lint, SHA-pinned CI, index engine spike (O-1).
+2. M0: Go module, Makefile, lint, go-licenses, SHA-pinned CI.
 
 ## Read first
 1. CLAUDE.md
@@ -22,5 +22,5 @@ Snapshot 2026-12-30.
 ## Gotchas
 - Test file is TestCases.md.
 - Shared-mode chunk params must be repo-fixed (cross-client dedup).
-- LMDB in Go = CGO; decision pending (O-1).
+- Index = Pebble v2, no CGO. Temp files in ./tmp (git-ignored). Claude cannot push: user runs `git push`, Claude verifies with gh read-only.
 - Confirm corrections before acting on user sentences with errors.

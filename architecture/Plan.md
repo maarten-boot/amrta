@@ -10,7 +10,7 @@ Production-quality v1. Milestones in order; each ends with crosscheck + Handover
 - Go module, layout: `cmd/amrta`, `cmd/amrta-server`, `internal/...`, `pkg/format`.
 - Makefile (`-j2`), golangci-lint, gofumpt, govulncheck, go-licenses check (S-20.10).
 - CI GitHub Actions, SHA-pinned (S-0.1): lint, test, race, fuzz-smoke, build.
-- Decide O-1 (index engine) with benchmark spike.
+- ~~Decide O-1 (index engine)~~ done: Pebble.
 - ADR folder `architecture/adr/` for key decisions.
 
 ## M1 Core library (no I/O)
@@ -71,7 +71,7 @@ Production-quality v1. Milestones in order; each ends with crosscheck + Handover
 - FUSE mount, S3 backend (Garage/SeaweedFS), append-only mode, Windows/macOS, TUI (S-0.2–S-0.4 apply), replication.
 
 ## Open questions
-- O-1 Index engine: benchmark done → ADR-0001 proposes Pebble (pure Go). Awaiting decision.
+- ~~O-1 Index engine~~ → Pebble (ADR-0001, 2026-12-30). Rerun benchmark on real disk at 100 M+ keys in M4.
 - O-2 Auth detail: mTLS vs signed requests (Ed25519 both ways).
 - O-3 Wire framing for SSH stdio: HTTP/2 over stdio vs own framing.
 - O-4 Group secret distribution for shared mode (admin-issued vs user-held).

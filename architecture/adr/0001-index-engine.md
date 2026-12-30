@@ -1,6 +1,6 @@
 # ADR-0001 Server index engine
 
-Status: **proposed** (2026-12-30) — awaiting user decision.
+Status: **accepted** (2026-12-30) — Pebble.
 Context: Spec S-6.2, S-20.3, S-20.4, S-20.5; Plan O-1.
 
 ## Question

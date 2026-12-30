@@ -54,3 +54,4 @@
 - MIT LICENSE added; Spec S-20.10, Plan O-5 closed, TestCases T-113, CLAUDE.md licence rule.
 - User: run index DB benchmark. Spike in ./tmp/dbbench (LMDB via PowerDNS/lmdb-go, Pebble v2, bbolt). Project dir is virtiofs → fsync timings not representative of server disk.
 - Benchmark done (1M, 10M keys). ADR-0001 proposes Pebble. Awaiting user decision.
+- User pushed e2a6996 (verified). User accepted Pebble; ADR-0001 accepted; Spec S-6.2, S-20.3 updated; ./tmp/dbbench removed.

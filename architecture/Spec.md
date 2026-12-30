@@ -75,7 +75,7 @@ Terms:
 
 ## S-6 Server
 - S-6.1 Single static Go binary `amrta-server`.
-- S-6.2 Index DB: block ID → (pack, offset, len, refcount hint, mode). Engine: LMDB agreed; see Plan open question O-1.
+- S-6.2 Index DB: block ID → (pack, offset, len, refcount hint, mode). Engine: Pebble v2 (pure Go LSM, bloom filters), behind `index.Store` interface (ADR-0001).
 - S-6.3 Data in append-only pack files (target 64 MiB), fsync before index commit.
 - S-6.4 Admin/metadata DB: SQLite (clients, groups, keys, retention policy, snapshot list, audit log).
 - S-6.5 API: missing-blocks query (batch), upload blocks (batch, streamed), download blocks, snapshot put/list/get/delete, client info.
@@ -130,7 +130,7 @@ Terms:
 ## S-20 Non-functional
 - S-20.1 Linux first (x86_64, arm64). Other OS later.
 - S-20.2 Server self-hosted, no paid storage; recent Debian, Ubuntu, Rocky, Fedora (VM or hardware).
-- S-20.3 Language: Go, static binaries (CGO only if index engine needs it, O-1).
+- S-20.3 Language: Go, static binaries, no CGO.
 - S-20.4 Performance targets (reference: 4 cores, SSD, 1 Gbit):
   - first backup ≥ 200 MB/s chunk+hash+compress throughput (CPU bound);
   - incremental of 1 M unchanged files < 2 min (cache hit path);
