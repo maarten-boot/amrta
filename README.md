@@ -17,8 +17,20 @@ Requires Go (version in `go.mod`).
 
 ```sh
 make build      # bin/amrta, bin/amrta-server
-make ci         # fmt-check, lint, test, race, vuln, licences, checks, build
+make ci         # full local CI: format, lint, tests, coverage, vuln, licences, checks, builds
 ```
+
+Run:
+
+```sh
+$ bin/amrta --version
+amrta 6657fb3 (commit 6657fb3, built 2026-12-30T17:04:47Z, go1.27.5 linux/amd64)
+$ bin/amrta; echo $?        # no command yet: usage, exit 3
+```
+
+## Security
+
+See [SECURITY.md](SECURITY.md).
 
 ## Licence
 

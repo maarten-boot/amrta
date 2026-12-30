@@ -11,13 +11,18 @@ PKG     := github.com/maarten-boot/amrta/internal/version
 LDFLAGS := -s -w -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).Date=$(DATE)
 BINS    := amrta amrta-server
 
-.PHONY: all build test race cover fmt fmt-check lint vuln licenses checks ci clean
+.PHONY: all build cross test race cover cover-check fmt fmt-check lint actionlint vuln licenses checks ci clean
 
 all: build
 
 build:
 	@mkdir -p bin
 	@for b in $(BINS); do go build -trimpath -ldflags '$(LDFLAGS)' -o bin/$$b ./cmd/$$b || exit 1; done
+
+# T-116 / S-20.1: compile for every supported architecture.
+cross:
+	GOARCH=amd64 go build ./...
+	GOARCH=arm64 go build ./...
 
 test:
 	go test ./...
@@ -30,6 +35,10 @@ cover:
 	go test -coverprofile=tmp/cover.out ./...
 	go tool cover -func=tmp/cover.out | tail -1
 
+# T-115 / S-20.8: core coverage gate.
+cover-check:
+	scripts/check-coverage.sh
+
 fmt:
 	$(TOOL) gofumpt -w .
 
@@ -38,6 +47,10 @@ fmt-check:
 
 lint:
 	$(TOOL) golangci-lint run ./...
+
+# T-117 / S-0.1: workflow lint.
+actionlint:
+	$(TOOL) actionlint
 
 vuln:
 	$(TOOL) govulncheck ./...
@@ -51,7 +64,7 @@ checks:
 	scripts/check-pinned-actions.sh
 	scripts/check-spdx.sh
 
-ci: fmt-check lint test race vuln licenses checks build
+ci: fmt-check lint actionlint test race cover-check vuln licenses checks build cross
 
 clean:
-	rm -rf bin tmp/cover.out
+	rm -rf bin tmp/cover.out tmp/cover-core.out

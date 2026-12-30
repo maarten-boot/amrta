@@ -70,3 +70,4 @@
 ## Crosscheck 01
 - User pushed; merged PR #1. CI runs 52798110580, 52798243389 green.
 - Crosscheck-2026-12-30-01: all tests pass; mismatches X-1..X-7; improvements I-1..I-5; fixes await user OK. Plan follow-ups + Handover updated.
+- User pushed af0290e; approved all fixes. Applied X-1..X-6, README example, I-1 (persist-credentials false), I-2 (actionlint v1.7.12; zizmor skipped: not Go), I-3 (SECURITY.md). New T-115..T-117. `make ci` green locally (core coverage 94.1 %).

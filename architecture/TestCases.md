@@ -11,6 +11,8 @@ All pending until code exists.
 ## CLI skeleton
 - T-114 → S-11.4 — `--version` exit 0; no args / unknown command / bad flag exit 3; `-h` exit 0 — unit `internal/cli` — **pass**
 
+- T-117 → S-0.1 — workflows pass actionlint — `make actionlint`, CI — **pass**
+
 ## Walk / metadata
 - T-10 → S-1.2 — `/proc`,`/sys`,`/dev`,`/run`,`/tmp` never entered; custom excludes honoured — int
 - T-11 → S-1.3 — mount inside tree not crossed by default — sys (loop mount)
@@ -80,4 +82,6 @@ All pending until code exists.
 - T-110 → S-20.4 — throughput benchmarks meet targets — bench
 - T-111 → S-20.6 — client RSS < 512 MiB for 10 M files — bench
 - T-113 → S-20.10 — go-licenses: no GPL/AGPL/unknown deps; SPDX header in every .go file — `make licenses`, `scripts/check-spdx.sh` — **pass** (local)
+- T-115 → S-20.8 — core (`internal/...`) coverage ≥ 85 % — `scripts/check-coverage.sh`, CI — **pass**
+- T-116 → S-20.1 — compiles for amd64 + arm64 — `make cross`, CI — **pass**
 - T-112 → S-20.8 — coverage ≥ 85 % core; fuzz runs in CI — CI

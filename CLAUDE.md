@@ -15,6 +15,7 @@ Rules override global defaults where they differ.
 - `Handover.md` — snapshot for a fresh session after `/clear`; overwritten each time.
 - `Crosscheck-YYYY-MM-DD-nn.md` — crosscheck reports; `nn` two digits, restarts at 01 daily.
 - `TempFiles.md` — temp files/dirs created, purpose, status.
+- `adr/NNNN-title.md` — architecture decision records (status proposed/accepted/superseded).
 - `DockerImages.md` — docker images and volumes used in development.
 - Keep Spec.md and Plan.md current. After significant changes suggest a crosscheck.
 - At break points: update Handover.md, suggest `/clear`.

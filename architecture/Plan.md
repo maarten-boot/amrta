@@ -9,7 +9,7 @@ Production-quality v1. Milestones in order; each ends with crosscheck + Handover
 ## M0 Foundations — done locally 2026-12-30 (CI run on GitHub pending)
 - [x] Go module `github.com/maarten-boot/amrta`, go 1.27 / toolchain go1.27.5.
 - [x] Layout: `cmd/amrta`, `cmd/amrta-server`, `internal/{cli,version,exitcode}`.
-- [x] Pinned dev tools in `tools/go.mod` (`go tool`): golangci-lint v2.16.0, gofumpt v0.12.0, govulncheck v1.1.4, go-licenses v2.0.1.
+- [x] Pinned dev tools in `tools/go.mod` (`go tool`): golangci-lint v2.16.0, gofumpt v0.12.0, govulncheck v1.11.0, go-licenses v2.0.1, actionlint v1.7.12.
 - [x] Makefile (`GOFLAGS=-p=2`, `CGO_ENABLED=0`): build, test, race, cover, fmt, lint, vuln, licenses, checks, ci.
 - [x] CI `.github/workflows/ci.yml`, all actions SHA-pinned (S-0.1): checks, lint, test+race+build, security (govulncheck, licences).
 - [x] Dependabot for actions + gomod (keeps SHA pins current).
@@ -17,19 +17,19 @@ Production-quality v1. Milestones in order; each ends with crosscheck + Handover
 - [x] Pebble chosen (ADR-0001). ADR folder `architecture/adr/`.
 - [ ] Fuzz-smoke CI job → added in M1 when first fuzz targets exist.
 - [x] First CI run green on GitHub (run 52792390046).
-- [ ] Merge Dependabot PR #1 (govulncheck v1.1.4 → v1.11.0).
+- [x] Dependabot PR #1 merged (govulncheck v1.1.4 → v1.11.0).
 
-## Crosscheck 2026-12-30-01 follow-ups (await user OK)
-- [ ] X-1 Plan versions (govulncheck v1.11.0), tick PR #1.
-- [ ] X-2 Changes.md M0 entries.
-- [ ] X-3 CLAUDE.md: add `adr/`.
-- [ ] X-4 lint job via `make lint`, drop golangci-lint-action (single version source).
-- [ ] X-5 coverage gate ≥ 85 % on `internal/...` (T-115).
-- [ ] X-6 arm64 build in CI (T-116).
-- [ ] README run example.
-- [ ] I-1 checkout `persist-credentials: false`.
-- [ ] I-2 actionlint (+ zizmor?) in CI.
-- [ ] I-3 SECURITY.md.
+## Crosscheck 2026-12-30-01 follow-ups (approved, applied)
+- [x] X-1 Plan versions (govulncheck v1.11.0), tick PR #1.
+- [x] X-2 Changes.md M0 entries.
+- [x] X-3 CLAUDE.md: add `adr/`.
+- [x] X-4 lint job via `make lint`, drop golangci-lint-action (single version source).
+- [x] X-5 coverage gate ≥ 85 % on `internal/...` (T-115).
+- [x] X-6 arm64 build in CI (T-116).
+- [x] README run example.
+- [x] I-1 checkout `persist-credentials: false`.
+- [x] I-2 actionlint in CI. zizmor not added (Rust/Python tool, not a Go module; needs pip/cargo/docker) — revisit.
+- [x] I-3 SECURITY.md.
 - [ ] I-4 branch protection on main (user, GitHub settings).
 - [ ] O-7 CLI library for M3.
 

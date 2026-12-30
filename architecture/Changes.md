@@ -4,4 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 ### Added
-- Project skeleton: CLAUDE.md, architecture docs.
+- Project skeleton: CLAUDE.md, architecture docs (Spec, Plan, TestCases, ADRs, crosschecks).
+- MIT licence; SPDX headers; dependency licence check.
+- ADR-0001: Pebble as server index engine (benchmark of LMDB, Pebble, bbolt).
+- Go module (Go 1.27, toolchain go1.27.5); skeleton binaries `amrta`, `amrta-server` with `--version` and exit codes.
+- Makefile with local CI; dev tools pinned in `tools/go.mod` (golangci-lint, gofumpt, govulncheck, go-licenses, actionlint).
+- GitHub Actions CI (SHA-pinned actions, read-only token, no persisted credentials): checks, lint, tests, race, coverage gate, amd64+arm64 build, govulncheck, licences.
+- Dependabot for actions and Go modules.
+- SECURITY.md.

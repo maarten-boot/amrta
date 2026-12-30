@@ -8,15 +8,15 @@ Snapshot 2026-12-30, after Crosscheck-2026-12-30-01.
 - Code: skeleton `cmd/amrta`, `cmd/amrta-server`, `internal/{cli,version,exitcode}`.
 
 ## Stopped at
-- Crosscheck 01 written (architecture/Crosscheck-2026-12-30-01.md). Fixes X-1..X-6, I-1..I-3 proposed, awaiting user OK.
+- Crosscheck 01 fixes X-1..X-6, I-1..I-3 applied (local commit, push pending). Open: I-4 branch protection (user), O-7.
 
 ## Next
-1. Apply approved crosscheck fixes (Plan.md "Crosscheck 2026-12-30-01 follow-ups").
+1. Verify CI after push (lint now via `make lint`; new jobs: actionlint, coverage gate, cross build).
 2. M1 core library: FastCDC, hashing, classifier, zstd, crypto, object formats, fuzz job.
 3. Decide O-7 (CLI library) before M3.
 
 ## How to run
-- `make ci` = fmt-check, lint, test, race, vuln, licenses, checks, build. `make cover` → tmp/cover.out.
+- `make ci` = fmt-check, lint, actionlint, test, race, cover-check, vuln, licenses, checks, build, cross. `make cover` → tmp/cover.out.
 - Tools: `go tool -modfile=tools/go.mod <tool>`.
 - CI: `gh run list -R maarten-boot/amrta` (read-only).
 
@@ -32,5 +32,5 @@ Snapshot 2026-12-30, after Crosscheck-2026-12-30-01.
 - Shared-mode chunk params repo-fixed (cross-client dedup).
 - Temp files in ./tmp (git-ignored). Claude cannot push: user runs `git push`; Claude verifies with gh read-only.
 - Go tool versions: check `go list -m <mod>@latest`, not GitHub releases.
-- golangci-lint version duplicated in ci.yml and tools/go.mod until X-4 fixed.
+- tools/go.mod is the single source of tool versions (CI uses make targets).
 - `make race` needs CGO (set inside target).
