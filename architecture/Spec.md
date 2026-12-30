@@ -53,6 +53,7 @@ Terms:
 - S-3.1 zstd, configurable level (default 3).
 - S-3.2 Skipped for class `compressed`; also skipped per chunk if output not smaller.
 - S-3.3 Order: compress → encrypt. Always.
+- S-3.4 zstd level and encoder settings fixed per repository (recorded in repo config); shared-mode chunks must be compressed with the repo settings. A compressor change that alters output needs an explicit decision (dedup with older data lost, data stays readable). (ADR-0003)
 
 ## S-4 Privacy modes and encryption
 - S-4.1 Modes, per client default + per path policy (longest prefix wins):

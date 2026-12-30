@@ -39,7 +39,7 @@ Steps: M1a hash + chunker ✔ · M1b classifier + zstd ✔ · M1c crypto · M1d 
 - [x] M1a `internal/chunker` FastCDC + fixed, frozen gear table, golden tests (ADR-0002).
 - [x] M1e `scripts/fuzz.sh`, `make fuzz`, CI job `fuzz` (30 s per target).
 - [x] M1b `internal/classify` (magic + fixed-point entropy), `internal/compress` (deterministic zstd), arm64 CI test job (ADR-0003).
-- [ ] M1c crypto (ADR-0003 to write).
+- [ ] M1c crypto: ADR-0004 written (proposed), awaiting review A-1..A-4; then code.
 - [ ] M1d object formats (deterministic CBOR).
 - FastCDC chunker + fixed chunker (S-2.1, S-2.2).
 - Hashing `[SHA-256, BLAKE3, len]` (S-2.5), parallel pipeline.

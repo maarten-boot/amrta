@@ -87,3 +87,7 @@
 - internal/compress: klauspost zstd v1.21.0, deterministic encoder, golden output, size-checked decode, fuzz.
 - Finding: shared-mode block ID = BLAKE3(ciphertext) ⇒ compression must be byte-identical across clients ⇒ proposed Spec S-3.4 (zstd settings fixed per repo). Awaiting OK.
 - CI job test-arm64 (ubuntu-24.04-arm) to check goldens on arm64. Spec S-2.3 (entropy), S-10.4 (CBOR) updated. ADR-0003.
+
+## M1c start
+- User pushed 8597fa6 (CI 6/6 green incl. test-arm64 → goldens match on arm64). Approved Spec S-3.4 (added; ADR-0003 accepted).
+- ADR-0004 crypto design written (proposed): key hierarchy, key file slots, envelope v1, full/shared/meta modes, leaks. Open A-1..A-4 for user.

@@ -36,7 +36,7 @@ All pending until code exists.
 
 ## Compression
 - T-30 → S-3.2 — class `compressed` never zstd'd; incompressible chunk stored raw — `TestIncompressible` (unit); class `compressed` skip enforced in pipeline (M2) — **pass**
-- T-32 → S-2.3 — entropy/classification identical on amd64 and arm64 (goldens) — CI job `test-arm64` — pending first run
+- T-32 → S-2.3 — entropy/classification identical on amd64 and arm64 (goldens) — CI job `test-arm64` — **pass** (run on 8597fa6)
 - T-33 → S-3.1, S-4.6 — zstd output deterministic (golden, concurrent) — `TestGolden`, `TestDeterministicConcurrent` — **pass**
 - T-34 → S-3 — zstd round trip; size mismatch, corruption, unknown algorithm rejected; fuzz — `TestRoundTrip`, `TestErrors`, `FuzzRoundTrip`, `FuzzDecompress` — **pass**
 - T-31 → S-3.3 — pipeline order compress→encrypt asserted — unit

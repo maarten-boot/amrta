@@ -11,7 +11,7 @@ Snapshot 2026-12-30, after Crosscheck-2026-12-30-01.
 - M0 complete; crosscheck 01 fixes pushed, CI green (run 52805566819). Open: I-4 branch protection (user), O-7.
 
 ## M1 progress
-- M1a, M1b, M1e done. Next M1c crypto (write ADR-0004 crypto design first), M1d CBOR formats. Pending OK: Spec S-3.4 (ADR-0003 Open).
+- M1a, M1b, M1e done. M1c: ADR-0004 proposed, awaiting answers A-1..A-4, then code. Then M1d CBOR formats.
 
 ## Next
 1. (CI verified green.)

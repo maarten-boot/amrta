@@ -1,6 +1,6 @@
 # ADR-0003 Deterministic classification and compression
 
-Status: **accepted** for classification (user, 2026-12-30); compression part **proposed** (see Open).
+Status: **accepted** (user, 2026-12-30), incl. Spec S-3.4.
 Context: Spec S-2.3, S-2.4, S-3, S-4.6 (shared block ID = BLAKE3(ciphertext)).
 
 ## Problem
@@ -20,8 +20,8 @@ Anything library- or platform-dependent in that chain silently loses dedup (not 
   - Decoding requires the expected plaintext size (from the content key); max 64 MiB; mismatch = error.
   - Golden test pins compressed output; library updates that change it fail CI.
 
-## Open (needs user OK)
-- Spec S-3.4 proposal: "zstd level and encoder options are fixed per repository (recorded in repo config); shared-mode chunks must be compressed with the repo settings. A compressor change that alters output requires an explicit decision (dedup with older data is lost, data stays readable)."
+## Spec S-3.4 (accepted)
+- "zstd level and encoder options are fixed per repository (recorded in repo config); shared-mode chunks must be compressed with the repo settings. A compressor change that alters output requires an explicit decision (dedup with older data is lost, data stays readable)."
 
 ## Measured
 - Classify: ~130 µs per file (64 KiB sample). zstd L3: ~370 MB/s per core (64 KiB text chunks).
