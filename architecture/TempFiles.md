@@ -1,7 +1,8 @@
 # Temp files — amrta
 
-Root: `/tmp/amrta/`
+Root: `./tmp/` (project root, git-ignored)
 
 | Path | Purpose | Created | Status |
 |------|---------|---------|--------|
-| /tmp/amrta/ | root temp dir | 2026-12-30 | in use (empty) |
+| /tmp/amrta/ | old root temp dir | 2026-12-30 | removed |
+| ./tmp/ | root temp dir | 2026-12-30 | in use (empty) |

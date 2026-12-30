@@ -52,13 +52,17 @@ crosscheck → user OK on fixes → update Changes.md → tag/release → cleanu
 - User can raise contrast interactively and via config file: presets AA 4.5, AAA 7, Max 21 (pure b/w), custom min ratio.
 
 ## Temp files
-- Use `/tmp/amrta/` only. Never loose files in `/tmp`.
+- Use `./tmp/` (project root, git-ignored) only. Never files in system `/tmp`.
 - Record each in `architecture/TempFiles.md`; remove as soon as not needed; update status.
-- Check `df -h /tmp` before large runs.
+- Check `df -h .` before large runs.
 
 ## Docker
 - Record images and volumes in `architecture/DockerImages.md`.
 - At each release: propose which images/volumes can be removed (`docker image rm`, `docker volume rm`); delete after user OK.
+
+## Git / GitHub
+- Claude cannot push. Claude shows `git push` / write `gh` commands; user runs them.
+- Claude may use `gh` read-only to verify.
 
 ## Builds
 - Max 2 parallel jobs (`make -j2`, `ninja -j2`, `cmake --build -j2`).

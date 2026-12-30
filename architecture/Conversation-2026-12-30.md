@@ -43,3 +43,7 @@
 - Claude wrote full Spec.md (S-0..S-30), Plan.md (M0–M8, v2, open O-1..O-6), TestCases.md (T-1..T-112).
 - Flagged O-1: LMDB needs CGO in Go; Pebble/bbolt alternatives, decide via M0 spike.
 - User created empty GitHub repo https://github.com/maarten-boot/amrta ("a empty git" → "an empty git repo"); remote `origin` added; push pending user OK.
+
+## Push + temp dir (user)
+- Claude cannot push; gh read-only for verification. Claude shows commands, user runs them.
+- Temp files relative to `./tmp` (replaces `/tmp/amrta/`); `/tmp/amrta` removed; `tmp/` git-ignored; CLAUDE.md, Spec S-0.5, TempFiles.md updated.

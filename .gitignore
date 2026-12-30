@@ -9,3 +9,5 @@
 # secrets
 .env
 .env.*
+# project temp dir
+/tmp/
