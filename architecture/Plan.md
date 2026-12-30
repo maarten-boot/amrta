@@ -19,6 +19,20 @@ Production-quality v1. Milestones in order; each ends with crosscheck + Handover
 - [x] First CI run green on GitHub (run 52792390046).
 - [ ] Merge Dependabot PR #1 (govulncheck v1.1.4 → v1.11.0).
 
+## Crosscheck 2026-12-30-01 follow-ups (await user OK)
+- [ ] X-1 Plan versions (govulncheck v1.11.0), tick PR #1.
+- [ ] X-2 Changes.md M0 entries.
+- [ ] X-3 CLAUDE.md: add `adr/`.
+- [ ] X-4 lint job via `make lint`, drop golangci-lint-action (single version source).
+- [ ] X-5 coverage gate ≥ 85 % on `internal/...` (T-115).
+- [ ] X-6 arm64 build in CI (T-116).
+- [ ] README run example.
+- [ ] I-1 checkout `persist-credentials: false`.
+- [ ] I-2 actionlint (+ zizmor?) in CI.
+- [ ] I-3 SECURITY.md.
+- [ ] I-4 branch protection on main (user, GitHub settings).
+- [ ] O-7 CLI library for M3.
+
 ## M1 Core library (no I/O)
 - FastCDC chunker + fixed chunker (S-2.1, S-2.2).
 - Hashing `[SHA-256, BLAKE3, len]` (S-2.5), parallel pipeline.
@@ -82,4 +96,5 @@ Production-quality v1. Milestones in order; each ends with crosscheck + Handover
 - O-3 Wire framing for SSH stdio: HTTP/2 over stdio vs own framing.
 - O-4 Group secret distribution for shared mode (admin-issued vs user-held).
 - ~~O-5 Licence~~ → MIT (2026-12-30), S-20.10.
+- O-7 CLI library: stdlib `flag` vs `kong` vs `cobra` (decide before M3).
 - O-6 Remote: https://github.com/maarten-boot/amrta (created 2026-12-30); PUBLIC.

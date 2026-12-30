@@ -66,3 +66,7 @@
 - Error found: govulncheck pinned v1.1.4 — GitHub "latest release" of golang/vuln is stale; Go proxy latest is v1.11.0. Lesson: Go tools → check `go list -m <mod>@latest`, not GitHub releases. Other tools were latest.
 - Dependabot PR #1 bumps x/vuln to v1.11.0 (tools only), its CI green. Merge by user.
 - No artifacts, no releases → no cleanup needed.
+
+## Crosscheck 01
+- User pushed; merged PR #1. CI runs 52798110580, 52798243389 green.
+- Crosscheck-2026-12-30-01: all tests pass; mismatches X-1..X-7; improvements I-1..I-5; fixes await user OK. Plan follow-ups + Handover updated.
