@@ -11,3 +11,35 @@
 - Decisions: test file = `TestCases.md`; docs on `main`; Changes.md Keep-a-Changelog; temp dir `/tmp/amrta/`; project CLAUDE.md holds all rules; check cleanup at session start, after release, at crosscheck.
 - Actions: `git init -b main`, created CLAUDE.md, .gitignore, architecture/* files, first commit.
 - Waiting: user to describe the scenario.
+
+## Scenario (user)
+- Revive old incremental backup idea (orig. Perl, then Python).
+- Walk tree from start point (often `/`), collect paths, attributes, file content.
+- Split files in fixed blocks (4k/16k/64k); checksum file and blocks with two mathematically different hashes (was md5+sha1; now sha256 + another).
+- Identity key: `[hash1, hash2, len]`; store/lookup by key.
+- Per block: optional compress, optional encrypt, then send to storage server.
+- Client and server keep DB of paths and hashes; only changed blocks sent after first backup.
+- Unencrypted blocks shareable across clients (common OS binaries stored once).
+- Claude: proposed corrections + open questions; awaiting confirmation.
+
+## Decisions round 1 (user)
+- Hashes: SHA-256 + BLAKE3.
+- Linux first; skip /sys, /dev, /proc.
+- History: Berkeley DB on server held everything incl. blocks (fast API).
+- Transport now: REST API or SSH; S3-like storage an option (MinIO no longer an option).
+- Storage must cost nothing extra: self-hosted on VM/hardware, recent Debian/Ubuntu/Rocky/Fedora.
+- User asked: explain CDC, explain each open question, compare borg/restic/kopia (FOSS? support/lack).
+- Claude: corrections "quesion"→question, "berkelydb"→Berkeley DB, "ub"→Ubuntu, "a option"→an option; noted Berkeley DB now AGPLv3.
+
+## Decisions round 2 (user)
+- CDC default; per-path encryption policy; Go; smart server.
+- Name: amrta, Sanskrit, loosely "never-die".
+- Privacy modes: "full privacy" (nothing shared with other clients) and "shared privacy" (encrypted on server, common data e.g. OS files dedups across clients).
+- Adaptive block size by file type: already-compressed media → larger blocks, skip block compression.
+- Claude: corrections loosly→loosely, ther→there, a additional→an additional, adaptible→adaptable; proposed content-based classification (magic bytes + compressibility probe) and repo-fixed chunk params per class so cross-client dedup holds.
+
+## Spec v1 + Plan (user: "defaults ok", production quality)
+- Defaults accepted: no plain mode; mark-and-sweep GC, retention 7/4/12; full Linux metadata; LMDB index + packs, SQLite admin; S3 v2; REST/HTTPS + SSH; restore full/partial/versions, FUSE v2; Ed25519 client keys; goal = usable production tool.
+- Claude wrote full Spec.md (S-0..S-30), Plan.md (M0–M8, v2, open O-1..O-6), TestCases.md (T-1..T-112).
+- Flagged O-1: LMDB needs CGO in Go; Pebble/bbolt alternatives, decide via M0 spike.
+- User created empty GitHub repo https://github.com/maarten-boot/amrta ("a empty git" → "an empty git repo"); remote `origin` added; push pending user OK.

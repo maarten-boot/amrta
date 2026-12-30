@@ -1,11 +1,79 @@
 # Test cases — amrta
 
-Format: `T-n → S-x.y` — description — how to run — status.
+Format: `T-n → S-x.y` — description — level (unit/int/e2e/sys) — status.
+All pending until code exists.
 
 ## Process
-- T-1 → S-0.1 — every `uses:` in `.github/workflows/*` is a 40-char SHA with version comment — grep check — pending (no CI yet)
-- T-2 → S-0.3 — every UI colour pair ≥ 4.5:1 — contrast unit test — pending (no UI yet)
-- T-3 → S-0.4 — presets AA/AAA/Max/custom applied from config and interactively — pending
+- T-1 → S-0.1 — every `uses:` in `.github/workflows/*` is 40-char SHA + version comment — CI grep — pending
+- T-2 → S-0.3 — every UI colour pair ≥ 4.5:1 — unit — pending (v2 TUI)
+- T-3 → S-0.4 — contrast presets from config and interactively — unit — pending (v2)
 
-## Functional
-_TBD._
+## Walk / metadata
+- T-10 → S-1.2 — `/proc`,`/sys`,`/dev`,`/run`,`/tmp` never entered; custom excludes honoured — int
+- T-11 → S-1.3 — mount inside tree not crossed by default — sys (loop mount)
+- T-12 → S-1.5 — xattrs + ACL + SELinux label round-trip — sys (root)
+- T-13 → S-1.6 — hardlink group restored as links, data stored once — int
+- T-14 → S-1.8 — sparse 1 GiB file with 4 KiB data: stored ≈ 4 KiB, restored sparse — int
+- T-15 → S-1.9 — FIFO/device metadata round-trip — sys (root)
+- T-16 → S-1.10 — file growing during read: retry then warning, exit 1 — int
+- T-17 → S-1.11 — unreadable file: logged, continue, exit 1 — int
+
+## Chunking / identity
+- T-20 → S-2.1 — insert 1 byte at start of 10 MiB file: ≥ 95 % chunks reused — unit
+- T-21 → S-2.1 — chunk sizes within min/max; deterministic across runs/machines (test vectors) — unit
+- T-22 → S-2.3 — JPEG/zip/random → `compressed`; text/binary ELF → `default`; misnamed file classified by content — unit
+- T-23 → S-2.4 — two clients same file → identical chunk list — int
+- T-24 → S-2.5 — key matches reference SHA-256/BLAKE3 vectors — unit
+- T-25 → S-2.7 — empty file zero chunks; tiny file one chunk — unit
+
+## Compression
+- T-30 → S-3.2 — class `compressed` never zstd'd; incompressible chunk stored raw — unit
+- T-31 → S-3.3 — pipeline order compress→encrypt asserted — unit
+
+## Privacy / crypto
+- T-40 → S-4.1 — full mode: same file two clients → different block IDs, no dedup — int
+- T-41 → S-4.1 — shared mode: same file two clients → same block ID, stored once — int
+- T-42 → S-4.2 — default policy: `/usr/bin/x` shared, `/etc/shadow` full — unit
+- T-43 → S-4.4 — server storage contains no plaintext path names (grep packs/DB) — int
+- T-44 → S-4.6 — upload with ID ≠ BLAKE3(ciphertext) rejected — unit/int
+- T-45 → S-4.7 — tampered chunk on server → restore fails with integrity error — int
+- T-46 → S-4.8 — wrong passphrase rejected; recovery key restores access — unit
+- T-47 → S-4.5 — AEAD test vectors; nonce uniqueness in full mode — unit
+
+## Client state
+- T-50 → S-5.1 — second backup of unchanged tree reads zero file bytes — int
+- T-51 → S-5.2 — delete cache: backup still correct, no re-upload — int
+- T-52 → S-5.3 — only missing blocks uploaded (byte counter) — int
+
+## Server
+- T-60 → S-6.3/S-6.9 — kill -9 during upload loop ×100: `check` clean, no dangling index — sys
+- T-61 → S-6.6 — client B cannot download A's full-mode blocks or snapshot — int
+- T-62 → S-6.8 — 20 concurrent client backups: all snapshots valid — int
+
+## Transport / auth
+- T-70 → S-7.1 — TLS < 1.3 refused — int
+- T-71 → S-7.2 — backup via SSH stdio equals backup via HTTPS — int
+- T-72 → S-7.3 — unregistered key rejected — int
+- T-73 → S-7.4 — network cut mid-backup, rerun: no resend of stored blocks — int
+
+## Retention / GC
+- T-80 → S-8.1 — policy 7/4/12 over simulated 2 years keeps expected set — unit
+- T-81 → S-8.3 — block shared by A and B survives A's forget+GC; freed after B's — int
+- T-82 → S-8.4 — repack during concurrent backup: no data loss — int
+
+## Restore
+- T-90 → S-9.1/S-9.4 — full restore tree identical (content + metadata diff tool) — sys
+- T-91 → S-9.2 — partial restore by glob — int
+- T-92 → S-9.5 — dry-run changes nothing — int
+- T-93 → S-9.6 — diff between snapshots lists added/changed/removed — int
+
+## Verify / CLI / ops
+- T-100 → S-10.1 — corrupted pack byte detected by `check` — int
+- T-101 → S-11.4 — exit codes 0/1/2/3 per scenario — int
+- T-102 → S-12.1 — packages install + service starts on Debian/Ubuntu/Rocky/Fedora — sys
+- T-103 → S-12.5 — server runs on SELinux enforcing without denials — sys
+
+## Non-functional
+- T-110 → S-20.4 — throughput benchmarks meet targets — bench
+- T-111 → S-20.6 — client RSS < 512 MiB for 10 M files — bench
+- T-112 → S-20.8 — coverage ≥ 85 % core; fuzz runs in CI — CI
