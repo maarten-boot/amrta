@@ -64,5 +64,8 @@ crosscheck → user OK on fixes → update Changes.md → tag/release → cleanu
 - Claude cannot push. Claude shows `git push` / write `gh` commands; user runs them.
 - Claude may use `gh` read-only to verify.
 
+## Licence
+- MIT. SPDX header `// SPDX-License-Identifier: MIT` in every Go file. Flag copyleft deps before adding.
+
 ## Builds
 - Max 2 parallel jobs (`make -j2`, `ninja -j2`, `cmake --build -j2`).

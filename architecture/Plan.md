@@ -8,7 +8,7 @@ Production-quality v1. Milestones in order; each ends with crosscheck + Handover
 
 ## M0 Foundations
 - Go module, layout: `cmd/amrta`, `cmd/amrta-server`, `internal/...`, `pkg/format`.
-- Makefile (`-j2`), golangci-lint, gofumpt, govulncheck.
+- Makefile (`-j2`), golangci-lint, gofumpt, govulncheck, go-licenses check (S-20.10).
 - CI GitHub Actions, SHA-pinned (S-0.1): lint, test, race, fuzz-smoke, build.
 - Decide O-1 (index engine) with benchmark spike.
 - ADR folder `architecture/adr/` for key decisions.
@@ -71,9 +71,9 @@ Production-quality v1. Milestones in order; each ends with crosscheck + Handover
 - FUSE mount, S3 backend (Garage/SeaweedFS), append-only mode, Windows/macOS, TUI (S-0.2–S-0.4 apply), replication.
 
 ## Open questions
-- O-1 Index engine: LMDB agreed, but Go binding needs CGO (breaks pure static build). Alternatives: Pebble (pure Go, LSM, good for large random inserts), bbolt (pure Go B+tree, LMDB-like, slower writes at scale). Proposal: spike benchmark in M0, decide by ADR.
+- O-1 Index engine: benchmark done → ADR-0001 proposes Pebble (pure Go). Awaiting decision.
 - O-2 Auth detail: mTLS vs signed requests (Ed25519 both ways).
 - O-3 Wire framing for SSH stdio: HTTP/2 over stdio vs own framing.
 - O-4 Group secret distribution for shared mode (admin-issued vs user-held).
-- O-5 Licence (e.g. Apache-2.0, GPL-3.0, AGPL-3.0).
+- ~~O-5 Licence~~ → MIT (2026-12-30), S-20.10.
 - O-6 Remote: https://github.com/maarten-boot/amrta (created 2026-12-30); PUBLIC.

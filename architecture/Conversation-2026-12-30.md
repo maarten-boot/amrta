@@ -47,3 +47,10 @@
 ## Push + temp dir (user)
 - Claude cannot push; gh read-only for verification. Claude shows commands, user runs them.
 - Temp files relative to `./tmp` (replaces `/tmp/amrta/`); `/tmp/amrta` removed; `tmp/` git-ignored; CLAUDE.md, Spec S-0.5, TempFiles.md updated.
+- User pushed; verified via gh: main, 4 commits, public, description set.
+
+## Licence + O-1 benchmark
+- User: usually MIT, adapts to dependencies, always fully open ("bit"→"but" confirmed).
+- MIT LICENSE added; Spec S-20.10, Plan O-5 closed, TestCases T-113, CLAUDE.md licence rule.
+- User: run index DB benchmark. Spike in ./tmp/dbbench (LMDB via PowerDNS/lmdb-go, Pebble v2, bbolt). Project dir is virtiofs → fsync timings not representative of server disk.
+- Benchmark done (1M, 10M keys). ADR-0001 proposes Pebble. Awaiting user decision.

@@ -76,4 +76,5 @@ All pending until code exists.
 ## Non-functional
 - T-110 → S-20.4 — throughput benchmarks meet targets — bench
 - T-111 → S-20.6 — client RSS < 512 MiB for 10 M files — bench
+- T-113 → S-20.10 — go-licenses: no GPL/AGPL/unknown deps; SPDX header in every .go file — CI
 - T-112 → S-20.8 — coverage ≥ 85 % core; fuzz runs in CI — CI

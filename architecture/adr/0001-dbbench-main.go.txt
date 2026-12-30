@@ -1,0 +1,253 @@
+// Spike: index engine benchmark for amrta (O-1). Temporary, not part of product.
+package main
+
+import (
+	"encoding/binary"
+	"flag"
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/PowerDNS/lmdb-go/lmdb"
+	"github.com/cockroachdb/pebble/v2"
+	"github.com/cockroachdb/pebble/v2/bloom"
+	bolt "go.etcd.io/bbolt"
+)
+
+const keyLen, valLen = 32, 24
+
+type engine interface {
+	putBatch(keys [][]byte, vals [][]byte) error
+	getBatch(keys [][]byte) (found int, err error)
+	close() error
+}
+
+// ---------- bbolt
+type boltE struct{ db *bolt.DB }
+
+var bkt = []byte("idx")
+
+func openBolt(dir string) (engine, error) {
+	db, err := bolt.Open(filepath.Join(dir, "idx.bolt"), 0o644, &bolt.Options{NoFreelistSync: true, FreelistType: bolt.FreelistMapType})
+	if err != nil {
+		return nil, err
+	}
+	err = db.Update(func(tx *bolt.Tx) error { _, e := tx.CreateBucketIfNotExists(bkt); return e })
+	return &boltE{db}, err
+}
+func (e *boltE) putBatch(k, v [][]byte) error {
+	return e.db.Update(func(tx *bolt.Tx) error {
+		b := tx.Bucket(bkt)
+		for i := range k {
+			if err := b.Put(k[i], v[i]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+func (e *boltE) getBatch(k [][]byte) (n int, err error) {
+	err = e.db.View(func(tx *bolt.Tx) error {
+		b := tx.Bucket(bkt)
+		for _, kk := range k {
+			if b.Get(kk) != nil {
+				n++
+			}
+		}
+		return nil
+	})
+	return
+}
+func (e *boltE) close() error { return e.db.Close() }
+
+// ---------- pebble
+type pebE struct{ db *pebble.DB }
+
+func openPebble(dir string) (engine, error) {
+	o := &pebble.Options{Cache: pebble.NewCache(256 << 20)}
+	o.Levels[0].FilterPolicy = bloom.FilterPolicy(10)
+	o.Levels[0].FilterType = pebble.TableFilter
+	for i := 1; i < len(o.Levels); i++ {
+		o.Levels[i] = o.Levels[0]
+	}
+	db, err := pebble.Open(filepath.Join(dir, "idx.pebble"), o)
+	return &pebE{db}, err
+}
+func (e *pebE) putBatch(k, v [][]byte) error {
+	b := e.db.NewBatch()
+	for i := range k {
+		if err := b.Set(k[i], v[i], nil); err != nil {
+			return err
+		}
+	}
+	return b.Commit(pebble.Sync)
+}
+func (e *pebE) getBatch(k [][]byte) (n int, err error) {
+	for _, kk := range k {
+		_, c, err := e.db.Get(kk)
+		if err == pebble.ErrNotFound {
+			continue
+		}
+		if err != nil {
+			return n, err
+		}
+		c.Close()
+		n++
+	}
+	return
+}
+func (e *pebE) close() error { return e.db.Close() }
+
+// ---------- lmdb
+type lmdbE struct {
+	env *lmdb.Env
+	dbi lmdb.DBI
+}
+
+func openLMDB(dir string) (engine, error) {
+	p := filepath.Join(dir, "idx.lmdb")
+	if err := os.MkdirAll(p, 0o755); err != nil {
+		return nil, err
+	}
+	env, err := lmdb.NewEnv()
+	if err != nil {
+		return nil, err
+	}
+	env.SetMaxDBs(1)
+	env.SetMapSize(64 << 30)
+	if err := env.Open(p, 0, 0o644); err != nil {
+		return nil, err
+	}
+	e := &lmdbE{env: env}
+	err = env.Update(func(txn *lmdb.Txn) (err error) { e.dbi, err = txn.OpenDBI("idx", lmdb.Create); return })
+	return e, err
+}
+func (e *lmdbE) putBatch(k, v [][]byte) error {
+	return e.env.Update(func(txn *lmdb.Txn) error {
+		for i := range k {
+			if err := txn.Put(e.dbi, k[i], v[i], 0); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+func (e *lmdbE) getBatch(k [][]byte) (n int, err error) {
+	err = e.env.View(func(txn *lmdb.Txn) error {
+		txn.RawRead = true
+		for _, kk := range k {
+			_, err := txn.Get(e.dbi, kk)
+			if lmdb.IsNotFound(err) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			n++
+		}
+		return nil
+	})
+	return
+}
+func (e *lmdbE) close() error { e.env.Close(); return nil }
+
+// ---------- harness
+func key(seed uint64, i uint64) []byte {
+	r := rand.New(rand.NewPCG(seed, i))
+	k := make([]byte, keyLen)
+	for j := 0; j < keyLen; j += 8 {
+		binary.LittleEndian.PutUint64(k[j:], r.Uint64())
+	}
+	return k
+}
+
+func dirSize(p string) (s int64) {
+	filepath.Walk(p, func(_ string, fi os.FileInfo, err error) error {
+		if err == nil && !fi.IsDir() {
+			s += fi.Size()
+		}
+		return nil
+	})
+	return
+}
+
+func main() {
+	eng := flag.String("engine", "bbolt", "bbolt|pebble|lmdb")
+	n := flag.Uint64("n", 1_000_000, "keys to insert")
+	batch := flag.Int("batch", 10_000, "keys per commit")
+	look := flag.Int("lookups", 500_000, "lookups per read phase")
+	dir := flag.String("dir", "data", "data dir")
+	flag.Parse()
+
+	d := filepath.Join(*dir, fmt.Sprintf("%s-%d", *eng, *n))
+	os.RemoveAll(d)
+	os.MkdirAll(d, 0o755)
+	var e engine
+	var err error
+	switch *eng {
+	case "bbolt":
+		e, err = openBolt(d)
+	case "pebble":
+		e, err = openPebble(d)
+	case "lmdb":
+		e, err = openLMDB(d)
+	}
+	if err != nil {
+		panic(err)
+	}
+	val := make([]byte, valLen)
+
+	// insert, synced commit per batch (like server committing an upload batch)
+	t0 := time.Now()
+	ks, vs := make([][]byte, 0, *batch), make([][]byte, 0, *batch)
+	var commits int
+	for i := uint64(0); i < *n; i++ {
+		binary.LittleEndian.PutUint64(val, i)
+		ks = append(ks, key(1, i))
+		vs = append(vs, append([]byte(nil), val...))
+		if len(ks) == *batch || i == *n-1 {
+			if err := e.putBatch(ks, vs); err != nil {
+				panic(err)
+			}
+			commits++
+			ks, vs = ks[:0], vs[:0]
+		}
+	}
+	ins := time.Since(t0)
+
+	phase := func(gen func(i int) []byte) (time.Duration, int) {
+		t := time.Now()
+		found := 0
+		for off := 0; off < *look; off += *batch {
+			b := make([][]byte, 0, *batch)
+			for i := off; i < off+*batch && i < *look; i++ {
+				b = append(b, gen(i))
+			}
+			f, err := e.getBatch(b)
+			if err != nil {
+				panic(err)
+			}
+			found += f
+		}
+		return time.Since(t), found
+	}
+	r := rand.New(rand.NewPCG(7, 7))
+	hitT, hitF := phase(func(int) []byte { return key(1, r.Uint64N(*n)) })
+	missT, missF := phase(func(i int) []byte { return key(2, uint64(i)) })
+	// incremental-backup "missing" query: 90% known, 10% new
+	mixT, mixF := phase(func(i int) []byte {
+		if i%10 == 0 {
+			return key(3, uint64(i))
+		}
+		return key(1, r.Uint64N(*n))
+	})
+	e.close()
+	rate := func(c int, t time.Duration) float64 { return float64(c) / t.Seconds() }
+	fmt.Printf("%-7s n=%-9d insert %8.0f keys/s (%6.1fs, %d commits) | hit %8.0f/s (%d) | miss %8.0f/s (%d) | mix90 %8.0f/s (%d) | disk %6.1f MiB\n",
+		*eng, *n, rate(int(*n), ins), ins.Seconds(), commits,
+		rate(*look, hitT), hitF, rate(*look, missT), missF, rate(*look, mixT), mixF,
+		float64(dirSize(d))/(1<<20))
+	os.RemoveAll(d)
+}

@@ -140,7 +140,7 @@ Terms:
 - S-20.7 Security: no secrets in logs; keys zeroed after use where feasible; dependency audit (govulncheck) in CI.
 - S-20.8 Test coverage: core packages ≥ 85 %; fuzzing on parsers/chunker/crypto framing.
 - S-20.9 Format stability: on-disk/wire formats versioned; v1 readable by all later versions.
-- S-20.10 Licence: TBD (O-5).
+- S-20.10 Licence: MIT. Every Go file has `// SPDX-License-Identifier: MIT`. Dependencies must be MIT-compatible (permissive); copyleft deps flagged before adoption; licence may adapt to dependencies, project stays fully open source. CI licence check (go-licenses) fails on GPL/AGPL/unknown.
 
 ## S-30 Out of scope v1 (planned v2+)
 - FUSE mount; S3-compatible backend (Garage, SeaweedFS); Windows/macOS clients; append-only/immutable mode; GUI/TUI; server replication.
