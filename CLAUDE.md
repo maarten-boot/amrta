@@ -37,6 +37,7 @@ crosscheck → user OK on fixes → update Changes.md → tag/release → cleanu
 ## CI / GitHub Actions
 - Pin every action/step to full commit SHA, latest workable version, with `# vX.Y.Z` comment.
 - When pinning or latest version not possible: explain why.
+- Go tools/modules: find latest with `go list -m <module>@latest` (Go proxy), not GitHub "latest release" (can be stale).
 - Check at session start, after each release, at each crosscheck:
   - CI artifacts older than 14 days → warn, list them, give commands.
   - More than 2 releases (warn every time when >1 release/day) → propose keep newest 2.

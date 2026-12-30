@@ -62,3 +62,7 @@
 - Non-action tools (govulncheck, go-licenses, gofumpt, golangci-lint) pinned as Go modules in tools/go.mod — verified by go.sum checksums, no commit-SHA form needed.
 - govulncheck flagged stdlib go1.26.8 (local) → moved to go 1.27 / toolchain go1.27.5 (latest stable). Now clean.
 - Skeleton CLI, version, exit codes; Makefile; lint config; CI; Dependabot; README. `make ci` all green locally.
+- User pushed 77f2594. CI run 52792390046 green (checks, lint, test, security); Go 1.27.5 on runner; total coverage 84.2 % (cmd mains 0 %, cli 93.8 %, version 100 %).
+- Error found: govulncheck pinned v1.1.4 — GitHub "latest release" of golang/vuln is stale; Go proxy latest is v1.11.0. Lesson: Go tools → check `go list -m <mod>@latest`, not GitHub releases. Other tools were latest.
+- Dependabot PR #1 bumps x/vuln to v1.11.0 (tools only), its CI green. Merge by user.
+- No artifacts, no releases → no cleanup needed.

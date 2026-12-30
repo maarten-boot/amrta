@@ -16,7 +16,8 @@ Production-quality v1. Milestones in order; each ends with crosscheck + Handover
 - [x] Scripts: `check-pinned-actions.sh` (T-1), `check-spdx.sh` (T-113).
 - [x] Pebble chosen (ADR-0001). ADR folder `architecture/adr/`.
 - [ ] Fuzz-smoke CI job → added in M1 when first fuzz targets exist.
-- [ ] Confirm first CI run green on GitHub.
+- [x] First CI run green on GitHub (run 52792390046).
+- [ ] Merge Dependabot PR #1 (govulncheck v1.1.4 → v1.11.0).
 
 ## M1 Core library (no I/O)
 - FastCDC chunker + fixed chunker (S-2.1, S-2.2).
