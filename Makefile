@@ -11,7 +11,7 @@ PKG     := github.com/maarten-boot/amrta/internal/version
 LDFLAGS := -s -w -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).Date=$(DATE)
 BINS    := amrta amrta-server
 
-.PHONY: all build cross test race cover cover-check fmt fmt-check lint actionlint vuln licenses checks ci clean
+.PHONY: all build cross test race cover cover-check fmt fmt-check lint actionlint vuln licenses checks fuzz bench ci clean
 
 all: build
 
@@ -38,6 +38,13 @@ cover:
 # T-115 / S-20.8: core coverage gate.
 cover-check:
 	scripts/check-coverage.sh
+
+# Fuzz all targets (FUZZTIME per target, default 30s). Not part of `ci` (slow).
+fuzz:
+	scripts/fuzz.sh
+
+bench:
+	go test -run '^$$' -bench . -benchtime 3x ./...
 
 fmt:
 	$(TOOL) gofumpt -w .

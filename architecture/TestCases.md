@@ -24,12 +24,15 @@ All pending until code exists.
 - T-17 → S-1.11 — unreadable file: logged, continue, exit 1 — int
 
 ## Chunking / identity
-- T-20 → S-2.1 — insert 1 byte at start of 10 MiB file: ≥ 95 % chunks reused — unit
-- T-21 → S-2.1 — chunk sizes within min/max; deterministic across runs/machines (test vectors) — unit
+- T-20 → S-2.1 — insert 1 byte at start of 10 MiB file: ≥ 95 % chunks reused — `TestShiftResistance` — **pass**
+- T-21 → S-2.1 — chunk sizes within min/max; deterministic across runs/machines (test vectors) — `TestBoundsAndAverage`, `TestReaderIndependence`, `TestGolden`, `FuzzChunker` — **pass**
 - T-22 → S-2.3 — JPEG/zip/random → `compressed`; text/binary ELF → `default`; misnamed file classified by content — unit
 - T-23 → S-2.4 — two clients same file → identical chunk list — int
-- T-24 → S-2.5 — key matches reference SHA-256/BLAKE3 vectors — unit
-- T-25 → S-2.7 — empty file zero chunks; tiny file one chunk — unit
+- T-24 → S-2.5 — key matches reference SHA-256/BLAKE3 vectors — `TestSumVectors` — **pass**
+- T-25 → S-2.7 — empty file zero chunks; tiny file one chunk — `TestSmallInputs` — **pass**
+
+- T-26 → S-2.5 — key binary/text round trip, canonical lowercase only — `TestBinaryRoundTrip`, `TestStringRoundTrip`, `FuzzParseKey` — **pass**
+- T-27 → S-2.2 — fixed chunker sizes; invalid params rejected — `TestFixed`, `TestValidate` — **pass**
 
 ## Compression
 - T-30 → S-3.2 — class `compressed` never zstd'd; incompressible chunk stored raw — unit

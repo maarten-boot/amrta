@@ -33,7 +33,14 @@ Production-quality v1. Milestones in order; each ends with crosscheck + Handover
 - [ ] I-4 branch protection on main (user, GitHub settings).
 - [ ] O-7 CLI library for M3.
 
-## M1 Core library (no I/O)
+## M1 Core library (no I/O) — in progress
+Steps: M1a hash + chunker ✔ · M1b classifier + zstd · M1c crypto · M1d object formats · M1e fuzz CI job ✔
+- [x] M1a `internal/hash` Key `[SHA-256, BLAKE3, len]`, Hasher, binary/text forms (ADR-0002).
+- [x] M1a `internal/chunker` FastCDC + fixed, frozen gear table, golden tests (ADR-0002).
+- [x] M1e `scripts/fuzz.sh`, `make fuzz`, CI job `fuzz` (30 s per target).
+- [ ] M1b classifier (O-8), zstd wrapper.
+- [ ] M1c crypto (ADR-0003 to write).
+- [ ] M1d object formats (O-9).
 - FastCDC chunker + fixed chunker (S-2.1, S-2.2).
 - Hashing `[SHA-256, BLAKE3, len]` (S-2.5), parallel pipeline.
 - Classifier: magic bytes + compressibility probe (S-2.3).
@@ -96,5 +103,7 @@ Production-quality v1. Milestones in order; each ends with crosscheck + Handover
 - O-3 Wire framing for SSH stdio: HTTP/2 over stdio vs own framing.
 - O-4 Group secret distribution for shared mode (admin-issued vs user-held).
 - ~~O-5 Licence~~ → MIT (2026-12-30), S-20.10.
+- O-8 Classifier probe: zstd compressibility (Spec S-2.3) vs byte-entropy (deterministic, library-independent).
+- O-9 Object serialization: deterministic CBOR vs protobuf vs own binary.
 - O-7 CLI library: stdlib `flag` vs `kong` vs `cobra` (decide before M3).
 - O-6 Remote: https://github.com/maarten-boot/amrta (created 2026-12-30); PUBLIC.

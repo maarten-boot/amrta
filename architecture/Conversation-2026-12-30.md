@@ -72,3 +72,11 @@
 - Crosscheck-2026-12-30-01: all tests pass; mismatches X-1..X-7; improvements I-1..I-5; fixes await user OK. Plan follow-ups + Handover updated.
 - User pushed af0290e; approved all fixes. Applied X-1..X-6, README example, I-1 (persist-credentials false), I-2 (actionlint v1.7.12; zizmor skipped: not Go), I-3 (SECURITY.md). New T-115..T-117. `make ci` green locally (core coverage 94.1 %).
 - User pushed 6399306. CI run 52805566819 green; new steps (actionlint, coverage gate, arm64 cross build, make lint) ran. 0 artifacts, 0 releases, no open PRs. M0 complete.
+
+## M1a
+- User pushed 1f296f7; start M1. Split M1 into M1a–M1e.
+- internal/hash: Key [SHA-256, BLAKE3, len], lukechampine.com/blake3 v1.5.3 (MIT). Vectors pass; ~1.2 GB/s/core.
+- internal/chunker: own FastCDC (gear from SHA-256 seed, normalized level 2) + fixed; goldens frozen; ≥95 % reuse after edits; 2.1 GB/s.
+- Fuzz found ParseKey accepting uppercase hex → canonical lowercase only; regression corpus committed.
+- Fuzz CI job added. Deps bumped to latest (cpuid v2.4.2, x/sys v0.51.0). ADR-0002 accepted. `make ci` green, core coverage 98.5 %.
+- Open for user: O-8 classifier probe, O-9 serialization.

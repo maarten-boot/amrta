@@ -13,6 +13,12 @@ linters:
     - revive
     - unconvert
     - unparam
+  exclusions:
+    rules:
+      # Tests use seeded math/rand for reproducible data and convert small ints freely.
+      - path: _test\.go
+        linters: [gosec]
+        text: "G404|G115"
 formatters:
   enable:
     - gofumpt

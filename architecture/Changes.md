@@ -12,3 +12,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - GitHub Actions CI (SHA-pinned actions, read-only token, no persisted credentials): checks, lint, tests, race, coverage gate, amd64+arm64 build, govulncheck, licences.
 - Dependabot for actions and Go modules.
 - SECURITY.md.
+- `internal/hash`: content key `[SHA-256, BLAKE3, len]` (ADR-0002).
+- `internal/chunker`: FastCDC + fixed-size chunker, frozen cut rule with golden tests (ADR-0002).
+- Fuzz job in CI (`make fuzz`).

@@ -10,6 +10,9 @@ Snapshot 2026-12-30, after Crosscheck-2026-12-30-01.
 ## Stopped at
 - M0 complete; crosscheck 01 fixes pushed, CI green (run 52805566819). Open: I-4 branch protection (user), O-7.
 
+## M1 progress
+- M1a (hash, chunker) + M1e (fuzz CI) done. Next M1b classifier (needs O-8), M1c crypto, M1d formats (needs O-9).
+
 ## Next
 1. (CI verified green.)
 2. M1 core library: FastCDC, hashing, classifier, zstd, crypto, object formats, fuzz job.
