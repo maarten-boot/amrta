@@ -41,7 +41,20 @@ Steps: M1a hash + chunker ✔ · M1b classifier + zstd ✔ · M1c crypto ✔ · 
 - [x] M1b `internal/classify` (magic + fixed-point entropy), `internal/compress` (deterministic zstd), arm64 CI test job (ADR-0003).
 - [x] M1c `internal/crypt`: key hierarchy, key file (passphrase + recovery slots, CBOR), envelopes full/shared/meta (ADR-0004 accepted).
 - [x] M1d `internal/format`: Config, Tree/Entry, Snapshot, RefList; deterministic CBOR, canonical-only decoding (ADR-0005).
-- [ ] Crosscheck to close M1.
+- [x] Crosscheck 2026-12-31-01 (end of M1).
+
+## Crosscheck 2026-12-31-01 follow-ups (await user OK)
+- [ ] X-1 Spec S-4.1 shared: HKDF input = full content key.
+- [ ] X-2 Spec S-1.4: inode/dev in client cache only.
+- [ ] X-3 Spec S-10.3: integrity of plain objects via pack checksum (M2, T-126).
+- [ ] X-4 Plan: parallel pipeline → M2.
+- [ ] X-5 README status.
+- [ ] X-6 T-50a → T-129.
+- [ ] X-7 reference 7 unlisted tests in TestCases.
+- [ ] Examples: `Example*` functions for core packages.
+- [ ] I-1 fuzz: 10 s/target on push, nightly 5 min/target.
+- [ ] I-2 `architecture/Formats.md` golden registry.
+- [ ] I-3 append-style seal APIs (M2).
 - FastCDC chunker + fixed chunker (S-2.1, S-2.2).
 - Hashing `[SHA-256, BLAKE3, len]` (S-2.5), parallel pipeline.
 - Classifier: magic bytes + compressibility probe (S-2.3).
