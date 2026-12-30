@@ -1,0 +1,11 @@
+# editors / OS
+*.swp
+*~
+.DS_Store
+.idea/
+.vscode/
+# local claude settings
+.claude/settings.local.json
+# secrets
+.env
+.env.*
