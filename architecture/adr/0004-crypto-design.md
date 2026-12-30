@@ -1,6 +1,6 @@
 # ADR-0004 Crypto design: keys, chunk envelopes, block IDs
 
-Status: **proposed** (2026-12-30) — awaiting user review before M1c code.
+Status: **accepted** (user, 2026-12-30) with proposals: A-1 64 MiB, A-2 derived identity, A-3 server-wide default + optional group secret, A-4 ID bound in AAD.
 Context: Spec S-4.1–S-4.10, S-3.3, S-3.4, S-7.3, S-20.7.
 
 ## Primitives (all Go stdlib or golang.org/x/crypto, BSD-3)

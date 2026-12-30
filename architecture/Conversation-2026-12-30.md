@@ -91,3 +91,9 @@
 ## M1c start
 - User pushed 8597fa6 (CI 6/6 green incl. test-arm64 → goldens match on arm64). Approved Spec S-3.4 (added; ADR-0003 accepted).
 - ADR-0004 crypto design written (proposed): key hierarchy, key file slots, envelope v1, full/shared/meta modes, leaks. Open A-1..A-4 for user.
+
+## M1c
+- User pushed 6e771af; approved ADR-0004 with proposals (A-1 64 MiB, A-2 derived identity, A-3 server-wide + optional GS, A-4 ID in AAD).
+- internal/crypt: keys.go (HKDF subkeys, Ed25519), envelope.go (v1 header, full/shared/meta, VerifyShared), keyfile.go (CBOR, Argon2id + recovery slots with checksum, bounded params).
+- Goldens cross-checked with independent Python HKDF/HMAC/Ed25519: match. Coverage 94.7 %; fuzz clean. Unlock 0.23 s; SealFull ~415 MB/s/core.
+- Deps: x/crypto v0.62.0, fxamacker/cbor v2.10.0. All licences permissive; Plan M7: ship third-party notices.

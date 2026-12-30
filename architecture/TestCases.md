@@ -46,10 +46,14 @@ All pending until code exists.
 - T-41 → S-4.1 — shared mode: same file two clients → same block ID, stored once — int
 - T-42 → S-4.2 — default policy: `/usr/bin/x` shared, `/etc/shadow` full — unit
 - T-43 → S-4.4 — server storage contains no plaintext path names (grep packs/DB) — int
-- T-44 → S-4.6 — upload with ID ≠ BLAKE3(ciphertext) rejected — unit/int
+- T-44 → S-4.6 — upload with ID ≠ BLAKE3(ciphertext) rejected — `TestVerifyShared` (unit; server integration in M4) — **pass**
 - T-45 → S-4.7 — tampered chunk on server → restore fails with integrity error — int
-- T-46 → S-4.8 — wrong passphrase rejected; recovery key restores access — unit
-- T-47 → S-4.5 — AEAD test vectors; nonce uniqueness in full mode — unit
+- T-46 → S-4.8 — wrong passphrase rejected; recovery key restores access — `TestKeyFile`, `TestKeyFileTamper`, `TestKeyFileValidation`, `FuzzUnmarshalKeyFile` (unit) — **pass**
+- T-47 → S-4.5 — AEAD test vectors; nonce uniqueness in full mode — `TestFullRoundTrip` (random nonce), `TestParseHeader`, `FuzzOpen` (unit) — **pass**
+
+- T-48 → S-4.1 — full-mode IDs differ per client; shared IDs identical across clients, differ per group secret — `TestFullIDsPerClient`, `TestSharedDeterministic` (unit; T-40/T-41 integration in M5) — **pass**
+- T-49 → S-4.7, ADR-0004 A-4 — any bit flip or block swap fails to open — `TestFullTamper`, `TestMeta` — **pass**
+- T-50a → ADR-0004 — derivation labels / IDs frozen (golden, cross-checked with independent Python HKDF/HMAC/Ed25519) — `TestGolden` — **pass**
 
 ## Client state
 - T-50 → S-5.1 — second backup of unchanged tree reads zero file bytes — int
