@@ -37,7 +37,7 @@ All pending until code exists.
 - T-142 → S-1.1 — several start points: intermediate dirs with metadata, siblings excluded, nested start points folded — `TestMultiplePaths` (backup) — **pass**
 - T-143 → ADR-0006 P-11 — bad options rejected; cancellation stops the run without a snapshot; race detector clean — `TestOptionsAndCancel` (backup), `make race` — **pass**
 - T-144 → ADR-0006 P-14, S-8.5 — plain object ID = BLAKE3 of bytes enforced; snapshot ref needs stored snapshot and RefList; pack file handle cache closes evicted handles after last use — `TestPutValidation`, `TestSnapshots`, `TestFileCache` (repo) — **pass**
-- T-139 → S-11.1 — CLI init/key/backup/snapshots/ls/restore/check end to end on a temp repo — e2e (M2d) — pending
+- T-139 → S-11.1, S-11.5, S-4.8 — CLI init/key (show, add-passphrase, recover)/backup (full, shared, tags, JSON)/snapshots/ls/restore (overwrite)/check (--read-data, damage) end to end on a temp repo — `TestEndToEnd`, `TestCheckDetectsDamage`, `TestHelpers` (clientcmd) — **pass**
 
 ## Examples and registry
 - T-127 → S-10.4, S-2.1, S-2.5, S-4.5 — `Example*` functions for hash, chunker, classify, compress, crypt, format compile and match their `// Output:` — `ExampleSum`, `ExampleHasher`, `ExampleNew`, `ExampleNewFixed`, `ExampleClassify`, `ExampleCompressor`, `ExampleKeys_SealFull`, `ExampleSealShared`, `ExampleKeyFile`, `ExampleMarshal` — **pass**
@@ -114,7 +114,7 @@ All pending until code exists.
 
 ## Verify / CLI / ops
 - T-100 → S-10.1 — corrupted pack byte, missing pack file, index/pack mismatch, unindexed file detected by `check` — `TestCheckDetectsDamage`, `TestCheckProblems` (repo; server command in M4) — **pass**
-- T-101 → S-11.4 — exit codes 0/1/2/3 per scenario — int
+- T-101 → S-11.4 — exit codes 0/1/2/3 per scenario (version, help, usage errors, partial backup, wrong passphrase, missing repo/snapshot) — `TestExitCodes` (clientcmd) — **pass**
 - T-102 → S-12.1 — packages install + service starts on Debian/Ubuntu/Rocky/Fedora — sys
 - T-103 → S-12.5 — server runs on SELinux enforcing without denials — sys
 

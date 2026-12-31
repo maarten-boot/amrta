@@ -29,7 +29,7 @@ Terms:
 - S-1.1 Walk from configurable start points (default `/`).
 - S-1.2 Always skip `/proc`, `/sys`, `/dev`, `/run`, `/tmp`; configurable extra excludes (glob, path prefix, `.amrtaignore`-style file).
 - S-1.3 Stay on one filesystem per start point by default (`--one-file-system`); opt-in to cross.
-- S-1.4 Record per entry: type, path, mode, uid/gid (+ names), size, mtime/ctime/atime (ns). inode/dev/ctime for change detection kept in the client cache only (S-5.1), not in snapshots; hardlinks recorded via link IDs (S-1.6).
+- S-1.4 Record per entry: type, path, mode, uid/gid (+ names), size, mtime/ctime (ns); atime only when enabled (off by default: reading changes it, which would defeat tree dedup; ADR-0006 P-15). inode/dev/ctime for change detection kept in the client cache only (S-5.1), not in snapshots; hardlinks recorded via link IDs (S-1.6).
 - S-1.5 Record xattrs (incl. `security.selinux`, `security.capability`) and POSIX ACLs.
 - S-1.6 Hardlinks: content stored once, restored as links.
 - S-1.7 Symlinks stored as target, not followed.

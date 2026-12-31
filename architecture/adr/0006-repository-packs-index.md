@@ -109,11 +109,11 @@ SHA-256(plain CBOR)) (ADR-0004), checked again after decoding. Package `internal
 Plain objects (RefList) are named by BLAKE3-256 of their bytes; `repo.Put` refuses any other
 ID. The snapshot ref stores the RefList ID, and `AddSnapshot` requires both objects stored.
 
-## P-15 atime (added in M2c, awaiting user OK)
+## P-15 atime (added in M2c, accepted 2026-12-31)
 Access times are **not recorded by default** (`backup.Options.Atime`): reading during backup
 changes atime, so trees would change every run and unchanged directories would stop
 deduplicating (borg dropped atime by default for the same reason). Restore sets atime = mtime
-when not recorded. Needs Spec S-1.4 change.
+when not recorded. Spec S-1.4 updated.
 
 ## Dependencies
 - `github.com/cockroachdb/pebble/v2` v2.1.7 (BSD-3; pure Go, `CGO_ENABLED=0` works). Transitive deps (M2b, `make licenses` green): 16 Apache-2.0, 15 BSD-3, 13 MIT, 1 BSD-2 — all permissive. Includes `getsentry/sentry-go` via `cockroachdb/errors` (library only, sends nothing unless configured) and `prometheus/client_golang`. Apache-2.0 NOTICE files go into the M7 third-party notices.

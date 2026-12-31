@@ -34,10 +34,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `internal/backup`: parallel backup pipeline (walker, readers, workers, bounded memory), full/shared chunk modes, snapshot + RefList.
 - `internal/restore`: restore to a directory and verify without writing; every chunk and file checked against its content key.
 - Snapshot refs carry the RefList ID; repo refuses plain objects not named by BLAKE3 of their bytes.
+- `amrta` client CLI (kong): `init`, `key init|show|add-passphrase|recover`, `backup`, `snapshots`, `ls`, `restore`, `check [--read-data]`; JSON output; exit codes 0/1/2/3.
+- Dependencies: `github.com/alecthomas/kong` v1.17.0 (MIT), `golang.org/x/term` v0.49.0 (BSD-3).
 
 ### Changed
 - CI fuzz job on push/PR: 10 s per target (was 30 s).
 - Tests write temp dirs under `./tmp` (`TMPDIR` set by the Makefile).
 - Coverage gate counts cross-package coverage (`-coverpkg=./internal/...`).
-- atime not recorded by default (pending Spec OK).
+- atime not recorded by default (Spec S-1.4, ADR-0006 P-15).
 - Spec S-1.4, S-4.1, S-10.3 aligned with code (crosscheck 2026-12-31-01); new S-0.7.

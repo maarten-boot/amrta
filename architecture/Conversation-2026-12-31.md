@@ -37,3 +37,9 @@
 - Finding: atime changes on read → tree IDs change every run. Implemented atime off by default (P-15); Spec S-1.4 change awaits user OK.
 - Quick bench: 260 MB/s first backup, 6 cores, 64 MiB mixed (target ≥ 200 MB/s on 4 cores).
 - make ci green; core coverage 90.7 % (now cross-package).
+
+## M2d
+- User pushed 367d6e8; approved atime off (Spec S-1.4 updated, ADR-0006 P-15 accepted); continue M2d.
+- `internal/clientcmd` with kong; cmd/amrta uses it (amrta-server keeps the skeleton until M4).
+- Manual e2e in ./tmp/e2e (removed): init → backup ×2 (0 new chunks) → snapshots → ls → restore (diff identical) → check --read-data; exit codes 0/1/2/3 verified.
+- Tests T-139, T-101; README quick start. make ci green; core coverage 88.5 %.

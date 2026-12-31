@@ -3,7 +3,7 @@
 Self-hosted, multi-client, deduplicating incremental backup for Linux, written in Go.
 Name: Sanskrit *amṛta*, loosely "never-die".
 
-Status: milestone M1 (core library) complete; no backup yet. Not usable yet.
+Status: milestone M2 — local backups work (client + repository directory on the same machine). No server yet (M4); not for production data yet.
 
 - Content-defined chunking; chunks identified by `[SHA-256, BLAKE3, length]`.
 - Per-path privacy: *full* (private per client) or *shared* (convergent encryption, deduplicated across clients).
@@ -25,8 +25,28 @@ Run:
 ```sh
 $ bin/amrta --version
 amrta 6657fb3 (commit 6657fb3, built 2026-12-30T17:04:47Z, go1.27.5 linux/amd64)
-$ bin/amrta; echo $?        # no command yet: usage, exit 3
+$ bin/amrta; echo $?        # no command: usage, exit 3
 ```
+
+## Quick start (local repository)
+
+```sh
+export AMRTA_REPO=/srv/backup/repo          # repository directory
+# key: ~/.config/amrta/key by default (--key-file / AMRTA_KEY_FILE)
+# passphrase: prompted, or --password-file / AMRTA_PASSWORD_FILE
+
+bin/amrta init                      # creates repo + key; prints the RECOVERY KEY: keep it offline
+bin/amrta backup /home/me /etc      # full (private) mode; --shared for cross-client dedup
+bin/amrta snapshots                 # this client's snapshots
+bin/amrta ls latest /home/me/docs   # entries below a path
+bin/amrta restore latest --target /tmp/restore   # absolute paths recreated below target
+bin/amrta check --read-data         # repository check + decrypt/verify every block
+bin/amrta key add-passphrase        # key show | key recover --recovery-key-file F
+```
+
+Snapshots are named by `latest` or a hex prefix (≥ 4 digits). `--json` gives machine-readable output.
+Exit codes: 0 ok, 1 partial (some entries skipped), 2 error, 3 usage.
+One process at a time per repository.
 
 ## Security
 

@@ -66,7 +66,7 @@ M1 scope (original list):
 - Test vectors, fuzz targets, benchmarks.
 
 ## M2 Local end-to-end — in progress (ADR-0006 accepted)
-Steps: M2a append APIs + ADR ✔ · M2b pack + index + repo ✔ · M2c pipeline + restore ✔ · M2d CLI (kong) · M2e perf + crosscheck
+Steps: M2a append APIs + ADR ✔ · M2b pack + index + repo ✔ · M2c pipeline + restore ✔ · M2d CLI (kong) ✔ · M2e perf + crosscheck
 - [x] M2a Append-style seal/open APIs `SealFullTo`, `SealMetaTo`, `SealSharedTo`, `OpenTo`, `OpenSharedTo` (I-3, T-130): 64 KiB seal 0.82 → 1.53 GB/s.
 - [x] M2a ADR-0006 draft: repo layout, pack format, index keys, crash order, pipeline (P-1..P-12).
 - [x] M2b `internal/pack` writer/reader/scan (records with BLAKE3-128 checksum, trailer), golden F-12/F-13, `FuzzScan` (T-126, T-131, T-132).
@@ -77,9 +77,10 @@ Steps: M2a append APIs + ADR ✔ · M2b pack + index + repo ✔ · M2c pipeline 
 - [x] M2c `internal/backup` parallel pipeline (P-11): walker → 2 readers → GOMAXPROCS workers, in-flight budget, dir completion counters, multi start points, trees, snapshot, RefList (T-137, T-142, T-143, T-17 library).
 - [x] M2c `internal/restore`: restore + verify, chunk and file key checks, holes, overwrite rules (T-45, T-138).
 - [x] M2c repo: RefList ID in snapshot refs, plain ID check, pack file handle cache (T-144).
-- [ ] **User OK**: Spec S-1.4 — atime not recorded by default (ADR-0006 P-15).
+- [x] User OK: Spec S-1.4 — atime not recorded by default (ADR-0006 P-15).
 - [ ] Later: parallel restore (M3); hardlinks, xattrs, sparse detection, change-during-read (M3); per-path mode policy (M5); group numbers for group secrets (M5).
-- [ ] M2d CLI `init`, `key`, `backup`, `snapshots`, `ls`, `restore`, `check` on local repo; `--password-file` / prompt (O-7) (T-139).
+- [x] M2d `internal/clientcmd` (kong v1.17.0, x/term v0.49.0): `init`, `key init|show|add-passphrase|recover`, `backup [--shared --tag --hostname --atime]`, `snapshots`, `ls`, `restore [--overwrite]`, `check [--read-data] [snapshot]`; `--repo/--key-file/--password-file` + env vars; `--json`; exit codes 0/1/2/3; SIGINT/SIGTERM cancel (T-139, T-101). README quick start.
+- [ ] Later: restore into existing dirs with skip/changed modes (S-9.5, M3); `forget` (M6); `find`/`diff`/`stats` (S-9.6, M3+); TOML config (M7).
 - [ ] M2e benchmark vs S-20.4 first-backup target (T-110 partial); crosscheck.
 - Proves format before network.
 

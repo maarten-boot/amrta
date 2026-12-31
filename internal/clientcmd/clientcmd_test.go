@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: MIT
+
+package clientcmd
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/maarten-boot/amrta/internal/exitcode"
+)
+
+type env struct {
+	t        *testing.T
+	dir      string
+	repo     string
+	key      string
+	pw       string
+	src      string
+	baseArgs []string
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	d := t.TempDir()
+	e := &env{t: t, dir: d, repo: filepath.Join(d, "repo"), key: filepath.Join(d, "cfg", "key"), pw: filepath.Join(d, "pw"), src: filepath.Join(d, "src")}
+	write(t, e.pw, "correct horse\n")
+	write(t, filepath.Join(e.src, "a.txt"), "hello")
+	write(t, filepath.Join(e.src, "sub", "b.txt"), strings.Repeat("data ", 10000))
+	e.baseArgs = []string{"--repo", e.repo, "--key-file", e.key, "--password-file", e.pw}
+	return e
+}
+
+func write(t *testing.T, p, s string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(s), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// run executes the CLI and checks the exit code.
+func (e *env) run(code int, args ...string) (string, string) {
+	e.t.Helper()
+	var out, errb bytes.Buffer
+	got := Run(append(append([]string{}, e.baseArgs...), args...), strings.NewReader(""), &out, &errb)
+	if got != code {
+		e.t.Fatalf("amrta %v: exit %d, want %d\nstdout:\n%s\nstderr:\n%s", args, got, code, out.String(), errb.String())
+	}
+	return out.String(), errb.String()
+}
+
+// T-139: CLI end to end on a temp repo; T-101 exit codes.
+func TestEndToEnd(t *testing.T) {
+	e := newEnv(t)
+	out, _ := e.run(exitcode.OK, "init")
+	if !strings.Contains(out, "RECOVERY KEY") {
+		t.Fatalf("init output:\n%s", out)
+	}
+	rec := regexp.MustCompile(`(?m)^\s+([A-Z2-7]{5}(-[A-Z2-7]{5})+)\s*$`).FindStringSubmatch(out)
+	if rec == nil {
+		t.Fatalf("no recovery key in:\n%s", out)
+	}
+	if fi, err := os.Stat(e.key); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("key file mode: %v %v", fi, err)
+	}
+
+	out, _ = e.run(exitcode.OK, "backup", e.src)
+	if !strings.Contains(out, "2 files") {
+		t.Fatalf("backup output:\n%s", out)
+	}
+	out, _ = e.run(exitcode.OK, "--json", "backup", "--shared", "--tag", "t1", e.src)
+	var br struct {
+		Snapshot string
+		Stats    struct{ NewChunks uint64 }
+	}
+	if err := json.Unmarshal([]byte(out), &br); err != nil || len(br.Snapshot) != 64 {
+		t.Fatalf("backup json %q: %v", out, err)
+	}
+
+	out, _ = e.run(exitcode.OK, "--json", "snapshots")
+	var snaps []snapshotInfo
+	if err := json.Unmarshal([]byte(out), &snaps); err != nil || len(snaps) != 2 || snaps[1].ID != br.Snapshot || snaps[1].Tags[0] != "t1" {
+		t.Fatalf("snapshots %q: %v", out, err)
+	}
+	out, _ = e.run(exitcode.OK, "snapshots")
+	if strings.Count(out, "\n") != 2 {
+		t.Fatalf("snapshots text:\n%s", out)
+	}
+
+	out, _ = e.run(exitcode.OK, "ls", br.Snapshot[:8], filepath.Join(e.src, "sub"))
+	if !strings.Contains(out, "sub/b.txt") || strings.Contains(out, "a.txt") {
+		t.Fatalf("ls output:\n%s", out)
+	}
+
+	target := filepath.Join(e.dir, "out")
+	e.run(exitcode.OK, "restore", "latest", "--target", target)
+	b, err := os.ReadFile(filepath.Join(target, e.src, "sub", "b.txt"))
+	if err != nil || len(b) != 50000 {
+		t.Fatalf("restored file: %v", err)
+	}
+	e.run(exitcode.Error, "restore", "latest", "--target", target) // exists
+	e.run(exitcode.OK, "--json", "restore", "latest", "--target", target, "--overwrite")
+
+	out, _ = e.run(exitcode.OK, "check", "--read-data")
+	if strings.Count(out, "0 errors") != 2 {
+		t.Fatalf("check output:\n%s", out)
+	}
+	e.run(exitcode.OK, "check", "--read-data", "latest")
+	e.run(exitcode.Usage, "check", "latest")
+
+	// Key management.
+	out, _ = e.run(exitcode.OK, "--json", "key", "show")
+	if !strings.Contains(out, "client_id") {
+		t.Fatalf("key show: %s", out)
+	}
+	e.run(exitcode.OK, "key", "show")
+	pw2 := filepath.Join(e.dir, "pw2")
+	write(t, pw2, "second phrase")
+	e.run(exitcode.OK, "key", "add-passphrase", "--new-password-file", pw2)
+	e.baseArgs[5] = pw2
+	e.run(exitcode.OK, "snapshots")
+	recFile := filepath.Join(e.dir, "rec")
+	write(t, recFile, rec[1]+"\n")
+	pw3 := filepath.Join(e.dir, "pw3")
+	write(t, pw3, "third phrase")
+	e.run(exitcode.OK, "key", "recover", "--recovery-key-file", recFile, "--new-password-file", pw3)
+	e.baseArgs[5] = pw3
+	e.run(exitcode.OK, "snapshots")
+}
+
+// T-101: exit codes per scenario.
+func TestExitCodes(t *testing.T) {
+	e := newEnv(t)
+	var out, errb bytes.Buffer
+	if c := Run([]string{"--version"}, nil, &out, &errb); c != exitcode.OK || !strings.Contains(out.String(), "amrta") {
+		t.Fatalf("--version: %d %q", c, out.String())
+	}
+	if c := Run([]string{"--help"}, nil, &out, &errb); c != exitcode.OK {
+		t.Fatalf("--help: %d", c)
+	}
+	if c := Run(nil, nil, &out, &errb); c != exitcode.Usage {
+		t.Fatalf("no args: %d", c)
+	}
+	e.run(exitcode.Usage, "frobnicate")
+	e.run(exitcode.Usage, "backup") // missing paths
+	e.run(exitcode.Error, "snapshots")
+	e.run(exitcode.OK, "init")
+	e.run(exitcode.Error, "init") // exists
+	e.run(exitcode.Error, "key", "init")
+	e.run(exitcode.Error, "ls", "latest") // no snapshots
+	e.run(exitcode.OK, "backup", e.src)
+	e.run(exitcode.Usage, "ls", "ab")
+	e.run(exitcode.Error, "ls", "ffffffff")
+
+	// Partial: an unreadable file and a missing path → exit 1, snapshot saved.
+	if os.Geteuid() != 0 {
+		write(t, filepath.Join(e.src, "secret"), "x")
+		_ = os.Chmod(filepath.Join(e.src, "secret"), 0)
+		_, errOut := e.run(exitcode.Partial, "backup", e.src)
+		if !strings.Contains(errOut, "skipped") {
+			t.Fatalf("stderr: %s", errOut)
+		}
+	}
+
+	// Wrong passphrase.
+	bad := filepath.Join(e.dir, "bad")
+	write(t, bad, "wrong")
+	e.baseArgs[5] = bad
+	_, errOut := e.run(exitcode.Error, "snapshots")
+	if !strings.Contains(errOut, "wrong passphrase") {
+		t.Fatalf("stderr: %s", errOut)
+	}
+
+	// No repo / no passphrase source.
+	var o2, e2 bytes.Buffer
+	if c := Run([]string{"--key-file", e.key, "snapshots"}, strings.NewReader(""), &o2, &e2); c != exitcode.Usage {
+		t.Fatalf("no passphrase source: %d %s", c, e2.String())
+	}
+	if c := Run([]string{"init"}, strings.NewReader(""), &o2, &e2); c != exitcode.Usage {
+		t.Fatalf("no repo: %d", c)
+	}
+}
+
+func TestCheckDetectsDamage(t *testing.T) {
+	e := newEnv(t)
+	e.run(exitcode.OK, "init")
+	e.run(exitcode.OK, "backup", e.src)
+	var packs []string
+	_ = filepath.Walk(filepath.Join(e.repo, "packs"), func(p string, fi os.FileInfo, err error) error {
+		if err == nil && !fi.IsDir() {
+			packs = append(packs, p)
+		}
+		return nil
+	})
+	b, _ := os.ReadFile(packs[0])
+	b[20] ^= 1
+	_ = os.WriteFile(packs[0], b, 0o600)
+	_, errOut := e.run(exitcode.Error, "check")
+	if !strings.Contains(errOut, "problem:") {
+		t.Fatalf("stderr: %s", errOut)
+	}
+}
+
+func TestHelpers(t *testing.T) {
+	for n, want := range map[uint64]string{0: "0 B", 1023: "1023 B", 1024: "1.0 KiB", 5 << 30: "5.0 GiB"} {
+		if got := human(n); got != want {
+			t.Errorf("human(%d) = %q, want %q", n, got, want)
+		}
+	}
+	d := t.TempDir()
+	write(t, filepath.Join(d, "crlf"), "pass\r\nrest")
+	if b, err := readSecretFile(filepath.Join(d, "crlf")); err != nil || string(b) != "pass" {
+		t.Fatalf("readSecretFile = %q %v", b, err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", d)
+	g := &Globals{}
+	if p, err := g.keyPath(); err != nil || p != filepath.Join(d, "amrta", "key") {
+		t.Fatalf("keyPath = %q %v", p, err)
+	}
+}

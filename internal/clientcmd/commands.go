@@ -1,0 +1,546 @@
+// SPDX-License-Identifier: MIT
+
+package clientcmd
+
+import (
+	"context"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/maarten-boot/amrta/internal/backup"
+	"github.com/maarten-boot/amrta/internal/crypt"
+	"github.com/maarten-boot/amrta/internal/exitcode"
+	"github.com/maarten-boot/amrta/internal/format"
+	"github.com/maarten-boot/amrta/internal/index"
+	"github.com/maarten-boot/amrta/internal/repo"
+	"github.com/maarten-boot/amrta/internal/restore"
+	"github.com/maarten-boot/amrta/internal/version"
+)
+
+// InitCmd creates a repository.
+type InitCmd struct{}
+
+// Run implements init.
+func (InitCmd) Run(g *Globals) error {
+	dir, err := g.repoDir()
+	if err != nil {
+		return err
+	}
+	if err := repo.Init(dir, format.NewConfig(repo.NewRepoID(), time.Now().UnixNano())); err != nil {
+		return err
+	}
+	g.printf("created repository %s\n", dir)
+	kp, err := g.keyPath()
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(kp); errors.Is(err, os.ErrNotExist) {
+		return createKey(g, kp)
+	}
+	g.printf("using existing key %s\n", kp)
+	return nil
+}
+
+// KeyCmd groups key commands.
+type KeyCmd struct {
+	Init          KeyInitCmd          `cmd:"" help:"Create a new key (master key, passphrase, recovery key)."`
+	Show          KeyShowCmd          `cmd:"" help:"Show client ID and public key."`
+	AddPassphrase KeyAddPassphraseCmd `cmd:"" help:"Add another passphrase to the key."`
+	Recover       KeyRecoverCmd       `cmd:"" help:"Unlock with the recovery key and set a new passphrase."`
+}
+
+// KeyInitCmd creates a key file.
+type KeyInitCmd struct{}
+
+// Run implements key init.
+func (KeyInitCmd) Run(g *Globals) error {
+	kp, err := g.keyPath()
+	if err != nil {
+		return err
+	}
+	return createKey(g, kp)
+}
+
+func createKey(g *Globals, path string) error {
+	if _, err := os.Lstat(path); err == nil {
+		return fmt.Errorf("key file %s already exists", path)
+	}
+	pass, err := g.newPassphrase()
+	if err != nil {
+		return err
+	}
+	defer clear(pass)
+	mk, err := crypt.NewMasterKey()
+	if err != nil {
+		return err
+	}
+	defer mk.Wipe()
+	kf := crypt.NewKeyFile()
+	if err := kf.AddPassphrase(mk, pass, crypt.DefaultArgon2); err != nil {
+		return err
+	}
+	rec, err := kf.AddRecovery(mk)
+	if err != nil {
+		return err
+	}
+	if err := saveKeyFile(path, kf, false); err != nil {
+		return err
+	}
+	k := crypt.Derive(mk)
+	defer k.Wipe()
+	id := clientID(k)
+	g.printf("created key %s\nclient ID: %s\n\n", path, hex.EncodeToString(id[:]))
+	g.printf("RECOVERY KEY (write it down and keep it offline; it opens all your backups):\n\n    %s\n\n", rec)
+	return nil
+}
+
+func clientID(k *crypt.Keys) repo.ClientID { return repo.ClientIDFromPublicKey(k.PublicKey()) }
+
+// KeyShowCmd prints public key facts.
+type KeyShowCmd struct{}
+
+// Run implements key show.
+func (KeyShowCmd) Run(g *Globals) error {
+	k, err := g.keys()
+	if err != nil {
+		return err
+	}
+	defer k.Wipe()
+	id := clientID(k)
+	if g.JSON {
+		return g.printJSON(map[string]string{"client_id": hex.EncodeToString(id[:]), "public_key": hex.EncodeToString(k.PublicKey())})
+	}
+	g.printf("client ID:  %s\npublic key: %s\n", hex.EncodeToString(id[:]), hex.EncodeToString(k.PublicKey()))
+	return nil
+}
+
+// KeyAddPassphraseCmd adds a passphrase slot.
+type KeyAddPassphraseCmd struct {
+	NewPasswordFile string `help:"File whose first line is the new passphrase (default: prompt)."`
+}
+
+// Run implements key add-passphrase.
+func (c KeyAddPassphraseCmd) Run(g *Globals) error {
+	path, err := g.keyPath()
+	if err != nil {
+		return err
+	}
+	kf, err := loadKeyFile(path)
+	if err != nil {
+		return err
+	}
+	pass, err := g.passphrase("Current passphrase")
+	if err != nil {
+		return err
+	}
+	mk, err := kf.Unlock(pass)
+	clear(pass)
+	if err != nil {
+		return fmt.Errorf("unlock: %w (wrong passphrase?)", err)
+	}
+	defer mk.Wipe()
+	return setPassphrase(g, path, kf, mk, c.NewPasswordFile)
+}
+
+func setPassphrase(g *Globals, path string, kf *crypt.KeyFile, mk crypt.MasterKey, newFile string) error {
+	ng := *g
+	ng.PasswordFile = newFile
+	np, err := ng.newPassphrase()
+	if err != nil {
+		return err
+	}
+	defer clear(np)
+	if err := kf.AddPassphrase(mk, np, crypt.DefaultArgon2); err != nil {
+		return err
+	}
+	if err := saveKeyFile(path, kf, true); err != nil {
+		return err
+	}
+	g.printf("passphrase added to %s\n", path)
+	return nil
+}
+
+// KeyRecoverCmd unlocks with the recovery key and adds a new passphrase.
+type KeyRecoverCmd struct {
+	RecoveryKeyFile string `required:"" help:"File holding the recovery key text."`
+	NewPasswordFile string `help:"File whose first line is the new passphrase (default: prompt)."`
+}
+
+// Run implements key recover.
+func (c KeyRecoverCmd) Run(g *Globals) error {
+	path, err := g.keyPath()
+	if err != nil {
+		return err
+	}
+	kf, err := loadKeyFile(path)
+	if err != nil {
+		return err
+	}
+	text, err := os.ReadFile(c.RecoveryKeyFile)
+	if err != nil {
+		return err
+	}
+	mk, err := kf.UnlockRecovery(strings.TrimSpace(string(text)))
+	if err != nil {
+		return err
+	}
+	defer mk.Wipe()
+	return setPassphrase(g, path, kf, mk, c.NewPasswordFile)
+}
+
+// BackupCmd backs up paths.
+type BackupCmd struct {
+	Paths    []string `arg:"" help:"Paths to back up." type:"path"`
+	Shared   bool     `help:"Store chunks in shared mode (deduplicated across clients) instead of full (private)."`
+	Tag      []string `help:"Tag the snapshot (repeatable)."`
+	Hostname string   `help:"Hostname to record (default: this host)."`
+	Atime    bool     `help:"Record access times (off by default; see Spec S-1.4)."`
+}
+
+// Run implements backup.
+func (c BackupCmd) Run(g *Globals) error {
+	k, err := g.keys()
+	if err != nil {
+		return err
+	}
+	defer k.Wipe()
+	r, err := g.openRepo(false)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = r.Close() }()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	o := backup.Options{
+		Keys: k, Config: r.Config(), Paths: c.Paths, Tags: c.Tag, Hostname: c.Hostname,
+		Program: version.Version, Atime: c.Atime,
+	}
+	if c.Shared {
+		o.Mode = crypt.Shared
+	}
+	res, err := backup.Run(ctx, r, o)
+	if err != nil {
+		return err
+	}
+	if err := r.Close(); err != nil {
+		return err
+	}
+	for _, e := range res.Errors {
+		g.warnf("skipped: %v\n", e)
+	}
+	if g.JSON {
+		if err := g.printJSON(map[string]any{
+			"snapshot": res.Snapshot.String(), "stats": res.Stats, "errors": len(res.Errors),
+		}); err != nil {
+			return err
+		}
+	} else {
+		s := res.Stats
+		g.printf("snapshot %s saved\n%d files, %d dirs, %s read, %d new chunks, %s added, %d errors\n",
+			short(res.Snapshot), s.Files, s.Dirs, human(s.Bytes), s.NewChunks, human(s.NewBytes), s.Errors)
+	}
+	if len(res.Errors) > 0 {
+		return partial(fmt.Errorf("%d entries skipped", len(res.Errors)))
+	}
+	return nil
+}
+
+func short(id crypt.BlockID) string { return id.String()[:16] }
+
+func human(n uint64) string {
+	const unit = 1024
+	if n < unit {
+		return fmt.Sprintf("%d B", n)
+	}
+	div, exp := uint64(unit), 0
+	for m := n / unit; m >= unit; m /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
+}
+
+// SnapshotsCmd lists snapshots.
+type SnapshotsCmd struct{}
+
+type snapshotInfo struct {
+	ID       string       `json:"id"`
+	Time     time.Time    `json:"time"`
+	Hostname string       `json:"hostname"`
+	Paths    []string     `json:"paths"`
+	Tags     []string     `json:"tags,omitempty"`
+	Stats    format.Stats `json:"stats"`
+}
+
+// Run implements snapshots.
+func (SnapshotsCmd) Run(g *Globals) error {
+	k, r, err := g.keysAndRepo()
+	if err != nil {
+		return err
+	}
+	defer k.Wipe()
+	defer func() { _ = r.Close() }()
+	refs, err := ownSnapshots(r, k)
+	if err != nil {
+		return err
+	}
+	var list []snapshotInfo
+	for _, ref := range refs {
+		s, err := restore.LoadSnapshot(r, k, ref.ID)
+		if err != nil {
+			return fmt.Errorf("snapshot %x: %w", ref.ID, err)
+		}
+		info := snapshotInfo{ID: crypt.BlockID(ref.ID).String(), Time: time.Unix(0, s.TimeNs), Hostname: s.Hostname, Tags: s.Tags, Stats: s.Stats}
+		for _, p := range s.Paths {
+			info.Paths = append(info.Paths, string(p))
+		}
+		list = append(list, info)
+	}
+	if g.JSON {
+		if list == nil {
+			list = []snapshotInfo{}
+		}
+		return g.printJSON(list)
+	}
+	for _, s := range list {
+		g.printf("%s  %s  %-12s %10s  %s\n", s.ID[:16], s.Time.Format("2006-01-02 15:04:05"), s.Hostname, human(s.Stats.Bytes), strings.Join(s.Paths, " "))
+	}
+	return nil
+}
+
+func (g *Globals) keysAndRepo() (*crypt.Keys, *repo.Repo, error) {
+	k, err := g.keys()
+	if err != nil {
+		return nil, nil, err
+	}
+	r, err := g.openRepo(true)
+	if err != nil {
+		k.Wipe()
+		return nil, nil, err
+	}
+	return k, r, nil
+}
+
+func ownSnapshots(r *repo.Repo, k *crypt.Keys) ([]index.SnapshotRef, error) {
+	id := clientID(k)
+	return r.Snapshots(&id)
+}
+
+// resolveSnapshot accepts "latest" or a unique hex prefix (≥ 4 digits).
+func resolveSnapshot(r *repo.Repo, k *crypt.Keys, spec string) (crypt.BlockID, error) {
+	refs, err := ownSnapshots(r, k)
+	if err != nil {
+		return crypt.BlockID{}, err
+	}
+	if len(refs) == 0 {
+		return crypt.BlockID{}, errors.New("no snapshots for this client")
+	}
+	if spec == "latest" {
+		return refs[len(refs)-1].ID, nil
+	}
+	spec = strings.ToLower(spec)
+	if len(spec) < 4 {
+		return crypt.BlockID{}, usage("snapshot %q: give 'latest' or at least 4 hex digits", spec)
+	}
+	var found []crypt.BlockID
+	for _, ref := range refs {
+		if strings.HasPrefix(crypt.BlockID(ref.ID).String(), spec) {
+			found = append(found, ref.ID)
+		}
+	}
+	switch len(found) {
+	case 0:
+		return crypt.BlockID{}, fmt.Errorf("snapshot %q not found", spec)
+	case 1:
+		return found[0], nil
+	}
+	return crypt.BlockID{}, usage("snapshot %q is ambiguous (%d matches)", spec, len(found))
+}
+
+// LsCmd lists snapshot entries.
+type LsCmd struct {
+	Snapshot string `arg:"" help:"Snapshot ID prefix or 'latest'."`
+	Path     string `arg:"" optional:"" default:"/" help:"Directory or file inside the snapshot."`
+}
+
+// Run implements ls.
+func (c LsCmd) Run(g *Globals) error {
+	k, r, err := g.keysAndRepo()
+	if err != nil {
+		return err
+	}
+	defer k.Wipe()
+	defer func() { _ = r.Close() }()
+	id, err := resolveSnapshot(r, k, c.Snapshot)
+	if err != nil {
+		return err
+	}
+	s, err := restore.LoadSnapshot(r, k, id)
+	if err != nil {
+		return err
+	}
+	return lsTree(g, r, k, s.Root, "/", filepath.Clean("/"+c.Path))
+}
+
+// lsTree prints entries of tree id (at dir) that are at or below want.
+func lsTree(g *Globals, r *repo.Repo, k *crypt.Keys, id crypt.BlockID, dir, want string) error {
+	t, err := restore.LoadTree(r, k, id)
+	if err != nil {
+		return err
+	}
+	for _, e := range t.Entries {
+		p := filepath.Join(dir, string(e.Name))
+		inside := want == "/" || p == want || strings.HasPrefix(p, want+"/")
+		above := strings.HasPrefix(want, p+"/")
+		if !inside && !above {
+			continue
+		}
+		if inside {
+			g.printf("%s %8s %s %s\n", modeString(e), human(e.Size), time.Unix(0, e.MtimeNs).Format("2006-01-02 15:04"), p)
+		}
+		if e.Type == format.TypeDir {
+			if err := lsTree(g, r, k, e.Subtree, p, want); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func modeString(e format.Entry) string {
+	var t fs.FileMode
+	switch e.Type {
+	case format.TypeDir:
+		t = fs.ModeDir
+	case format.TypeSymlink:
+		t = fs.ModeSymlink
+	case format.TypeChar:
+		t = fs.ModeDevice | fs.ModeCharDevice
+	case format.TypeBlock:
+		t = fs.ModeDevice
+	case format.TypeFIFO:
+		t = fs.ModeNamedPipe
+	case format.TypeSocket:
+		t = fs.ModeSocket
+	}
+	return (t | fs.FileMode(e.Mode&0o777)).String()
+}
+
+// RestoreCmd restores a snapshot.
+type RestoreCmd struct {
+	Snapshot  string `arg:"" help:"Snapshot ID prefix or 'latest'."`
+	Target    string `required:"" short:"t" type:"path" help:"Directory to restore into (absolute paths are recreated below it)."`
+	Overwrite bool   `help:"Replace existing files."`
+}
+
+// Run implements restore.
+func (c RestoreCmd) Run(g *Globals) error {
+	k, r, err := g.keysAndRepo()
+	if err != nil {
+		return err
+	}
+	defer k.Wipe()
+	defer func() { _ = r.Close() }()
+	id, err := resolveSnapshot(r, k, c.Snapshot)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	res, err := restore.Restore(ctx, r, id, c.Target, restore.Options{Keys: k, Overwrite: c.Overwrite})
+	if err != nil {
+		return err
+	}
+	return report(g, "restored", res)
+}
+
+func report(g *Globals, verb string, res *restore.Result) error {
+	for _, e := range res.Errors {
+		g.warnf("error: %v\n", e)
+	}
+	if g.JSON {
+		if err := g.printJSON(map[string]any{"files": res.Files, "dirs": res.Dirs, "bytes": res.Bytes, "skipped": res.Skipped, "errors": len(res.Errors)}); err != nil {
+			return err
+		}
+	} else {
+		g.printf("%s %d files, %d dirs, %s; %d skipped, %d errors\n", verb, res.Files, res.Dirs, human(res.Bytes), res.Skipped, len(res.Errors))
+	}
+	if len(res.Errors) > 0 {
+		return &exitError{code: exitcode.Error, err: fmt.Errorf("%d entries failed", len(res.Errors))}
+	}
+	return nil
+}
+
+// CheckCmd checks the repository.
+type CheckCmd struct {
+	ReadData bool   `help:"Also decrypt and verify every block of this client's snapshots (needs the key)."`
+	Snapshot string `arg:"" optional:"" help:"With --read-data: only this snapshot (ID prefix or 'latest')."`
+}
+
+// Run implements check.
+func (c CheckCmd) Run(g *Globals) error {
+	r, err := g.openRepo(true)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = r.Close() }()
+	rep, err := r.Check()
+	if err != nil {
+		return err
+	}
+	for _, p := range rep.Problems {
+		g.warnf("problem: %s\n", p)
+	}
+	g.printf("checked %d packs, %d blocks: %d problems\n", rep.Packs, rep.Blocks, len(rep.Problems))
+	failed := !rep.OK()
+	if c.ReadData {
+		k, err := g.keys()
+		if err != nil {
+			return err
+		}
+		defer k.Wipe()
+		var ids []crypt.BlockID
+		if c.Snapshot != "" {
+			id, err := resolveSnapshot(r, k, c.Snapshot)
+			if err != nil {
+				return err
+			}
+			ids = append(ids, id)
+		} else {
+			refs, err := ownSnapshots(r, k)
+			if err != nil {
+				return err
+			}
+			for _, ref := range refs {
+				ids = append(ids, ref.ID)
+			}
+		}
+		for _, id := range ids {
+			res, err := restore.Verify(context.Background(), r, id, restore.Options{Keys: k})
+			if err != nil {
+				g.warnf("snapshot %s: %v\n", short(id), err)
+				failed = true
+				continue
+			}
+			for _, e := range res.Errors {
+				g.warnf("snapshot %s: %v\n", short(id), e)
+			}
+			failed = failed || len(res.Errors) > 0
+			g.printf("snapshot %s: %d files, %s verified, %d errors\n", short(id), res.Files, human(res.Bytes), len(res.Errors))
+		}
+	} else if c.Snapshot != "" {
+		return usage("snapshot argument needs --read-data")
+	}
+	if failed {
+		return &exitError{code: exitcode.Error, err: errors.New("check found problems")}
+	}
+	return nil
+}

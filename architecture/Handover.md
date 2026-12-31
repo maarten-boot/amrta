@@ -1,19 +1,19 @@
 # Handover — amrta
 
-Snapshot 2026-12-31, M2c done.
+Snapshot 2026-12-31, M2d done.
 
 ## State
-- M0, M1 complete. M2a–M2c done. origin/main `82c5b0b`; local M2c commit awaits push.
-- Packages: M1 core + `internal/{pack,index,repo}` (M2b) + `internal/{object,backup,restore}` (M2c) + `cli,version,exitcode`.
-- ADRs 0001–0006 accepted; ADR-0006 P-13/P-14 added in M2c, P-15 (atime off) awaits user OK.
-- End to end works as a library: backup → repo → restore/verify, full and shared mode. 260 MB/s quick bench.
+- M0, M1 complete. M2a–M2d done. origin/main `367d6e8`; local M2d commit awaits push.
+- `amrta` CLI works on a local repo: init, key, backup, snapshots, ls, restore, check [--read-data]. README has the quick start.
+- Packages: M1 core + `pack,index,repo` + `object,backup,restore` + `clientcmd` (kong) + `cli` (server skeleton), `version`, `exitcode`.
+- ADRs 0001–0006 accepted (0006 incl. P-13..P-15).
 
 ## Stopped at
-- M2c done; make ci green; core coverage 90.7 %. Waiting for user OK on Spec S-1.4 atime change.
+- M2d done; make ci green; core coverage 88.5 %.
 
 ## Next
-1. M2d CLI with kong (`github.com/alecthomas/kong` v1.17.0, `golang.org/x/term` v0.49.0): `init`, `key` (create/add passphrase/recovery), `backup`, `snapshots`, `ls`, `restore`, `check` [--read-data] on a local repo path; `--password-file`/`AMRTA_PASSWORD_FILE`; exit codes 0/1/2/3 (S-11.4); e2e test T-139.
-2. M2e: benchmark on clean data vs S-20.4; crosscheck.
+1. M2e: benchmark first backup on clean data (no internal repetition) vs S-20.4 (≥ 200 MB/s on 4 cores) and incremental; profile if short.
+2. Crosscheck (end of M2), then M3 (walker rules, full metadata, client cache, restore options).
 3. O-2..O-4 before M4/M5.
 
 ## How to run

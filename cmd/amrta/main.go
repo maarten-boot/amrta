@@ -6,9 +6,9 @@ package main
 import (
 	"os"
 
-	"github.com/maarten-boot/amrta/internal/cli"
+	"github.com/maarten-boot/amrta/internal/clientcmd"
 )
 
 func main() {
-	os.Exit(cli.Run("amrta", os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(clientcmd.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
