@@ -1,19 +1,20 @@
 # Handover — amrta
 
-Snapshot 2026-12-31, M2b done.
+Snapshot 2026-12-31, M2c done.
 
 ## State
-- M0, M1 complete. M2a + M2b done. origin/main `5155df3`; local M2b commit awaits push.
-- Packages: `internal/{hash,chunker,classify,compress,crypt,format}` (M1), `internal/{pack,index,repo}` (M2b), `cli,version,exitcode`.
-- ADRs 0001–0006 accepted. O-7 → kong. MIT, Go 1.27.5, no CGO. Pebble v2.1.7.
+- M0, M1 complete. M2a–M2c done. origin/main `82c5b0b`; local M2c commit awaits push.
+- Packages: M1 core + `internal/{pack,index,repo}` (M2b) + `internal/{object,backup,restore}` (M2c) + `cli,version,exitcode`.
+- ADRs 0001–0006 accepted; ADR-0006 P-13/P-14 added in M2c, P-15 (atime off) awaits user OK.
+- End to end works as a library: backup → repo → restore/verify, full and shared mode. 260 MB/s quick bench.
 
 ## Stopped at
-- M2b done: pack format v1, Pebble index, repo (Put/Get/Missing/Flush/AddSnapshot/Check, crash recovery). make ci green, core coverage 90.9 %.
+- M2c done; make ci green; core coverage 90.7 %. Waiting for user OK on Spec S-1.4 atime change.
 
 ## Next
-1. M2c `internal/backup`: parallel pipeline (ADR-0006 P-11) for regular files/dirs/symlinks → trees → snapshot → RefList → `repo.AddSnapshot`. Use `SealFullTo`/`SealSharedTo` with reused buffers; full-mode dedup check before compress (P-10).
-2. M2c `internal/restore` + verify (S-4.7); file handle cache in repo.Get.
-3. M2d CLI with kong (add `github.com/alecthomas/kong` v1.17.0, `golang.org/x/term` v0.49.0); M2e perf + crosscheck.
+1. M2d CLI with kong (`github.com/alecthomas/kong` v1.17.0, `golang.org/x/term` v0.49.0): `init`, `key` (create/add passphrase/recovery), `backup`, `snapshots`, `ls`, `restore`, `check` [--read-data] on a local repo path; `--password-file`/`AMRTA_PASSWORD_FILE`; exit codes 0/1/2/3 (S-11.4); e2e test T-139.
+2. M2e: benchmark on clean data vs S-20.4; crosscheck.
+3. O-2..O-4 before M4/M5.
 
 ## How to run
 - `make ci`; `make fuzz` (FUZZTIME); `make bench`; `make cover`.
@@ -32,6 +33,8 @@ Snapshot 2026-12-31, M2b done.
 - format decodes canonical CBOR only: any new field ⇒ new object version.
 - Names/paths are []byte (not UTF-8 strings).
 - Temp files in ./tmp (git-ignored); Makefile sets TMPDIR=./tmp — when running `go test` by hand use `TMPDIR=$PWD/tmp go test ...`.
-- One process per repo (Pebble lock), readers too. Claude cannot push: user runs `git push`; Claude verifies with gh read-only.
+- One process per repo (Pebble lock), readers too.
+- backup: dirNode/fileTask completion counters; workers write via stable pointers (never into growing slices).
+- Trees are deduplicated by plaintext-hash IDs; atime off keeps them stable. Claude cannot push: user runs `git push`; Claude verifies with gh read-only.
 - Go tool versions: `go list -m <mod>@latest`, not GitHub releases.
 - Conversation log is per day: architecture/Conversation-2026-12-31.md.

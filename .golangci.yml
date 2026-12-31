@@ -16,10 +16,10 @@ linters:
   exclusions:
     rules:
       # Tests use seeded math/rand for reproducible data, convert small ints
-      # freely and read/write files under t.TempDir().
+      # freely and build sample trees (modes, walks) under t.TempDir().
       - path: _test\.go
         linters: [gosec]
-        text: "G404|G115|G304|G703"
+        text: "G404|G115|G304|G703|G301|G302|G306|G122"
 formatters:
   enable:
     - gofumpt

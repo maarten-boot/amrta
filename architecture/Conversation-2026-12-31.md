@@ -28,3 +28,12 @@
 - Makefile exports TMPDIR=./tmp so t.TempDir() stays in the project.
 - Licences: Pebble pulls 45 modules, all permissive (Apache-2.0/BSD/MIT); sentry-go via cockroachdb/errors noted.
 - make ci green; core coverage 90.9 %.
+
+## M2c
+- User pushed 82c5b0b; continue M2c.
+- `internal/object` (meta payload uvarint‖zstd, ADR-0006 P-13; plain IDs P-14), `internal/backup` (pipeline P-11), `internal/restore` (restore + verify).
+- Repo: snapshot ref value = RefList ID; plain ID check; refcounted pack file cache.
+- Race found in design (workers writing into a growing slice) → stable item pointers.
+- Finding: atime changes on read → tree IDs change every run. Implemented atime off by default (P-15); Spec S-1.4 change awaits user OK.
+- Quick bench: 260 MB/s first backup, 6 cores, 64 MiB mixed (target ≥ 200 MB/s on 4 cores).
+- make ci green; core coverage 90.7 % (now cross-package).

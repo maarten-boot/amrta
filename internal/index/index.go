@@ -111,11 +111,13 @@ func parsePackInfo(num uint32, b []byte) (PackInfo, error) {
 	}, nil
 }
 
-// SnapshotRef lists one snapshot of a client.
+// SnapshotRef lists one snapshot of a client and the RefList (plain object)
+// naming every block it uses (S-8.5).
 type SnapshotRef struct {
-	Client [ClientIDSize]byte
-	TimeNs int64
-	ID     [32]byte
+	Client  [ClientIDSize]byte
+	TimeNs  int64
+	ID      [32]byte
+	RefList [32]byte
 }
 
 func (r SnapshotRef) key() []byte {
@@ -345,7 +347,7 @@ func (s *pebbleStore) AddSnapshot(r SnapshotRef) error {
 	if r.TimeNs < 0 {
 		return fmt.Errorf("%w: negative snapshot time", ErrFormat)
 	}
-	if err := s.db.Set(r.key(), nil, pebble.Sync); err != nil {
+	if err := s.db.Set(r.key(), r.RefList[:], pebble.Sync); err != nil {
 		return fmt.Errorf("index: %w", err)
 	}
 	return nil
@@ -353,14 +355,15 @@ func (s *pebbleStore) AddSnapshot(r SnapshotRef) error {
 
 func (s *pebbleStore) Snapshots(client *[ClientIDSize]byte) ([]SnapshotRef, error) {
 	var out []SnapshotRef
-	err := s.scan(prefixSnapshot, func(k, _ []byte) error {
-		if len(k) != 1+ClientIDSize+8+32 {
+	err := s.scan(prefixSnapshot, func(k, v []byte) error {
+		if len(k) != 1+ClientIDSize+8+32 || len(v) != 32 {
 			return fmt.Errorf("%w: snapshot key % x", ErrFormat, k)
 		}
 		r := SnapshotRef{
-			Client: [ClientIDSize]byte(k[1:17]),
-			TimeNs: int64(binary.BigEndian.Uint64(k[17:25])), //nolint:gosec // written from non-negative int64
-			ID:     [32]byte(k[25:]),
+			Client:  [ClientIDSize]byte(k[1:17]),
+			TimeNs:  int64(binary.BigEndian.Uint64(k[17:25])), //nolint:gosec // written from non-negative int64
+			ID:      [32]byte(k[25:]),
+			RefList: [32]byte(v),
 		}
 		if client == nil || r.Client == *client {
 			out = append(out, r)

@@ -74,6 +74,7 @@ type Repo struct {
 	writers [3]*packWriter // by pack.Kind
 	pending map[pack.ID]struct{}
 	packs   map[uint32]index.PackInfo
+	files   *fileCache
 	closed  bool
 
 	// Warnings found while opening (damaged or foreign files left in place).
@@ -147,7 +148,10 @@ func Open(dir string, o Options) (*Repo, error) {
 		}
 		return nil, fmt.Errorf("repo: lock: %w", err)
 	}
-	r := &Repo{dir: dir, lock: lf, ro: o.ReadOnly, target: o.TargetSize, pending: map[pack.ID]struct{}{}, packs: map[uint32]index.PackInfo{}}
+	r := &Repo{
+		dir: dir, lock: lf, ro: o.ReadOnly, target: o.TargetSize,
+		pending: map[pack.ID]struct{}{}, packs: map[uint32]index.PackInfo{}, files: newFileCache(64),
+	}
 	if r.target <= 0 {
 		r.target = pack.TargetSize
 	}
@@ -326,8 +330,9 @@ func (r *Repo) Close() error {
 	return err
 }
 
-// release closes the index if still open (failed Open) and drops the lock.
+// release closes files and the index if still open (failed Open) and drops the lock.
 func (r *Repo) release() {
+	r.files.close()
 	if r.idx != nil {
 		_ = r.idx.Close()
 		r.idx = nil

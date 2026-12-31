@@ -94,9 +94,9 @@ func TestSnapshots(t *testing.T) {
 	defer func() { _ = s.Close() }()
 	a, b := [ClientIDSize]byte{1}, [ClientIDSize]byte{2}
 	refs := []SnapshotRef{
-		{Client: b, TimeNs: 10, ID: [32]byte{1}},
-		{Client: a, TimeNs: 30, ID: [32]byte{2}},
-		{Client: a, TimeNs: 20, ID: [32]byte{3}},
+		{Client: b, TimeNs: 10, ID: [32]byte{1}, RefList: [32]byte{11}},
+		{Client: a, TimeNs: 30, ID: [32]byte{2}, RefList: [32]byte{12}},
+		{Client: a, TimeNs: 20, ID: [32]byte{3}, RefList: [32]byte{13}},
 	}
 	for _, r := range refs {
 		if err := s.AddSnapshot(r); err != nil {

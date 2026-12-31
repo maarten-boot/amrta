@@ -30,8 +30,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `internal/index`: Pebble v2 index (block locations, pack table, snapshot refs).
 - `internal/repo`: local repository (init/open/lock, config with checksum, put/get/missing with envelope validation, pack rotation, crash recovery, snapshot refs, keyless `check`).
 - Dependency: `github.com/cockroachdb/pebble/v2` v2.1.7 (BSD-3).
+- `internal/object`: meta object seal/open with length-prefixed zstd payload; plain object IDs.
+- `internal/backup`: parallel backup pipeline (walker, readers, workers, bounded memory), full/shared chunk modes, snapshot + RefList.
+- `internal/restore`: restore to a directory and verify without writing; every chunk and file checked against its content key.
+- Snapshot refs carry the RefList ID; repo refuses plain objects not named by BLAKE3 of their bytes.
 
 ### Changed
 - CI fuzz job on push/PR: 10 s per target (was 30 s).
 - Tests write temp dirs under `./tmp` (`TMPDIR` set by the Makefile).
+- Coverage gate counts cross-package coverage (`-coverpkg=./internal/...`).
+- atime not recorded by default (pending Spec OK).
 - Spec S-1.4, S-4.1, S-10.3 aligned with code (crosscheck 2026-12-31-01); new S-0.7.

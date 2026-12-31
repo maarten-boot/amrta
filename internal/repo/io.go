@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"lukechampine.com/blake3"
+
 	"github.com/maarten-boot/amrta/internal/crypt"
 	"github.com/maarten-boot/amrta/internal/index"
 	"github.com/maarten-boot/amrta/internal/pack"
@@ -65,6 +67,10 @@ func (r *Repo) Put(id pack.ID, t pack.Type, blob []byte) (added bool, err error)
 func validate(id pack.ID, t pack.Type, blob []byte) error {
 	switch t {
 	case pack.TypePlain:
+		// Plain objects are named by content (ADR-0006 P-14).
+		if blake3.Sum256(blob) != id {
+			return fmt.Errorf("%w: plain object ID is not BLAKE3 of its bytes", crypt.ErrID)
+		}
 		return nil
 	case pack.TypeChunk, pack.TypeMeta:
 	default:
@@ -225,11 +231,11 @@ func (r *Repo) Get(id pack.ID) ([]byte, pack.Type, error) {
 	if !ok {
 		return nil, 0, fmt.Errorf("repo: block %s: unknown pack %d", id, loc.Pack)
 	}
-	f, err := os.Open(r.packPath(p.Name))
+	f, release, err := r.files.open(loc.Pack, r.packPath(p.Name))
 	if err != nil {
 		return nil, 0, fmt.Errorf("repo: %w", err)
 	}
-	defer func() { _ = f.Close() }()
+	defer release()
 	blob, err := pack.ReadRecord(f, loc.Entry(id))
 	if err != nil {
 		return nil, 0, fmt.Errorf("repo: block %s: %w", id, err)
@@ -238,8 +244,9 @@ func (r *Repo) Get(id pack.ID) ([]byte, pack.Type, error) {
 }
 
 // AddSnapshot flushes all packs, then records the snapshot ref, so a ref never
-// points at uncommitted blocks (ADR-0006 P-5).
-func (r *Repo) AddSnapshot(client ClientID, t time.Time, id pack.ID) error {
+// points at uncommitted blocks (ADR-0006 P-5). Both the snapshot object and
+// its RefList must be stored.
+func (r *Repo) AddSnapshot(client ClientID, t time.Time, id, refList pack.ID) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err := r.writable(); err != nil {
@@ -248,10 +255,12 @@ func (r *Repo) AddSnapshot(client ClientID, t time.Time, id pack.ID) error {
 	if err := r.flushLocked(); err != nil {
 		return err
 	}
-	if _, ok, err := r.idx.Get(id); err != nil || !ok {
-		return fmt.Errorf("repo: snapshot object %s not stored: %w", id, errors.Join(err, ErrNotFound))
+	for _, x := range []pack.ID{id, refList} {
+		if _, ok, err := r.idx.Get(x); err != nil || !ok {
+			return fmt.Errorf("repo: object %s not stored: %w", x, errors.Join(err, ErrNotFound))
+		}
 	}
-	return r.idx.AddSnapshot(index.SnapshotRef{Client: client, TimeNs: t.UnixNano(), ID: id})
+	return r.idx.AddSnapshot(index.SnapshotRef{Client: client, TimeNs: t.UnixNano(), ID: id, RefList: refList})
 }
 
 // Snapshots lists snapshot refs of client (all if nil), oldest first.

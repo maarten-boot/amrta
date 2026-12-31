@@ -56,7 +56,7 @@ points at a missing block.
 |-----|-------|
 | `b` ‖ block ID [32] | pack number u32 ‖ offset u32 ‖ length u32 ‖ type u8 (13 B) |
 | `p` ‖ pack number u32 BE | pack record (CBOR: name, size, kind, count, created) |
-| `r` ‖ client [16] ‖ time ns u64 BE ‖ snapshot ID [32] | empty (snapshot refs, P-9) |
+| `r` ‖ client [16] ‖ time ns u64 BE ‖ snapshot ID [32] | RefList ID [32] (snapshot refs, P-9; value added in M2c) |
 | `m` ‖ name | repo metadata (next pack number, index format version) |
 
 Pack number (u32) instead of the 32-byte name keeps index values small (3 G blocks × 13 B).
@@ -98,6 +98,22 @@ walker ─► R readers (default 2: read, classify, chunk) ─► W workers (GOM
 - Restore reads trees, fetches chunks (grouped by pack and offset), opens, decompresses, and checks every chunk key and the file key (S-4.7). Any mismatch: file reported, exit 2.
 - `check` (repo, no keys): index ↔ packs, record checksums, pack names, shared IDs (S-10.1).
 - `check --read-data` (client): decrypt and verify all or a sample (S-10.2).
+
+## P-13 Meta payload (added in M2c)
+Meta envelopes (trees, snapshots) carry, when compressed, `uvarint(plain length) ‖ zstd bytes`
+(the decoder must know the size); uncompressed, the plain CBOR. Objects larger than
+`compress.MaxSize` (64 MiB) are stored uncompressed. Meta ID = HMAC(K_id, "meta" ‖
+SHA-256(plain CBOR)) (ADR-0004), checked again after decoding. Package `internal/object`.
+
+## P-14 Plain object IDs (added in M2c)
+Plain objects (RefList) are named by BLAKE3-256 of their bytes; `repo.Put` refuses any other
+ID. The snapshot ref stores the RefList ID, and `AddSnapshot` requires both objects stored.
+
+## P-15 atime (added in M2c, awaiting user OK)
+Access times are **not recorded by default** (`backup.Options.Atime`): reading during backup
+changes atime, so trees would change every run and unchanged directories would stop
+deduplicating (borg dropped atime by default for the same reason). Restore sets atime = mtime
+when not recorded. Needs Spec S-1.4 change.
 
 ## Dependencies
 - `github.com/cockroachdb/pebble/v2` v2.1.7 (BSD-3; pure Go, `CGO_ENABLED=0` works). Transitive deps (M2b, `make licenses` green): 16 Apache-2.0, 15 BSD-3, 13 MIT, 1 BSD-2 — all permissive. Includes `getsentry/sentry-go` via `cockroachdb/errors` (library only, sends nothing unless configured) and `prometheus/client_golang`. Apache-2.0 NOTICE files go into the M7 third-party notices.

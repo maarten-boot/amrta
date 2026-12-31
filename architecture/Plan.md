@@ -66,15 +66,19 @@ M1 scope (original list):
 - Test vectors, fuzz targets, benchmarks.
 
 ## M2 Local end-to-end — in progress (ADR-0006 accepted)
-Steps: M2a append APIs + ADR ✔ · M2b pack + index + repo ✔ · M2c pipeline + restore · M2d CLI (kong) · M2e perf + crosscheck
+Steps: M2a append APIs + ADR ✔ · M2b pack + index + repo ✔ · M2c pipeline + restore ✔ · M2d CLI (kong) · M2e perf + crosscheck
 - [x] M2a Append-style seal/open APIs `SealFullTo`, `SealMetaTo`, `SealSharedTo`, `OpenTo`, `OpenSharedTo` (I-3, T-130): 64 KiB seal 0.82 → 1.53 GB/s.
 - [x] M2a ADR-0006 draft: repo layout, pack format, index keys, crash order, pipeline (P-1..P-12).
 - [x] M2b `internal/pack` writer/reader/scan (records with BLAKE3-128 checksum, trailer), golden F-12/F-13, `FuzzScan` (T-126, T-131, T-132).
 - [x] M2b `internal/index` (`index.Store`, Pebble v2.1.7, bloom filters, quiet logger) (T-133).
 - [x] M2b `internal/repo`: init/open, flock, config file + BLAKE3, Put (envelope validation, dedup, pending set), pack rotation, seal → rename → commit, tmp cleanup, orphan re-index, Get, Missing, snapshot refs, `Check` (T-100, T-126, T-134–T-136).
 - [ ] Later: open-pack file handle cache for Get (M2c restore speed); orphan scan cost at 750 k packs (M4).
-- [ ] M2c `internal/backup` parallel pipeline (P-11) for regular files, dirs, symlinks; trees, snapshot, RefList (T-137, T-52 local).
-- [ ] M2c `internal/restore` + verify (S-4.7, T-45, T-138); repo `check` (T-100).
+- [x] M2c `internal/object` meta seal/open (P-13), plain IDs (P-14) (T-141).
+- [x] M2c `internal/backup` parallel pipeline (P-11): walker → 2 readers → GOMAXPROCS workers, in-flight budget, dir completion counters, multi start points, trees, snapshot, RefList (T-137, T-142, T-143, T-17 library).
+- [x] M2c `internal/restore`: restore + verify, chunk and file key checks, holes, overwrite rules (T-45, T-138).
+- [x] M2c repo: RefList ID in snapshot refs, plain ID check, pack file handle cache (T-144).
+- [ ] **User OK**: Spec S-1.4 — atime not recorded by default (ADR-0006 P-15).
+- [ ] Later: parallel restore (M3); hardlinks, xattrs, sparse detection, change-during-read (M3); per-path mode policy (M5); group numbers for group secrets (M5).
 - [ ] M2d CLI `init`, `key`, `backup`, `snapshots`, `ls`, `restore`, `check` on local repo; `--password-file` / prompt (O-7) (T-139).
 - [ ] M2e benchmark vs S-20.4 first-backup target (T-110 partial); crosscheck.
 - Proves format before network.

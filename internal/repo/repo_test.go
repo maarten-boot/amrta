@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"lukechampine.com/blake3"
+
 	"github.com/maarten-boot/amrta/internal/compress"
 	"github.com/maarten-boot/amrta/internal/crypt"
 	"github.com/maarten-boot/amrta/internal/format"
@@ -45,6 +47,8 @@ func shared(s string) (pack.ID, []byte) {
 }
 
 func pid(b byte) pack.ID { return pack.ID{b, 1, 2, 3} }
+
+func plainID(s string) pack.ID { return blake3.Sum256([]byte(s)) }
 
 var testKeys = crypt.Derive(crypt.MasterKey{7})
 
@@ -79,7 +83,7 @@ func TestPutGet(t *testing.T) {
 		t.Fatal("pending duplicate added again")
 	}
 	putMeta(t, r, 9, []byte("tree"))
-	if _, err := r.Put(pid(8), pack.TypePlain, []byte("reflist")); err != nil {
+	if _, err := r.Put(plainID("reflist"), pack.TypePlain, []byte("reflist")); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := r.Get(sid); !errors.Is(err, ErrNotFound) {
@@ -102,7 +106,7 @@ func TestPutGet(t *testing.T) {
 	if err != nil || typ != pack.TypeChunk || !bytes.Equal(blob, senv) {
 		t.Fatalf("Get = %v %v", typ, err)
 	}
-	if b, _, _ := r.Get(pid(8)); string(b) != "reflist" {
+	if b, _, _ := r.Get(plainID("reflist")); string(b) != "reflist" {
 		t.Fatal("plain blob lost")
 	}
 	if len(r.packs) != 2 {
@@ -191,7 +195,7 @@ func TestCheckDetectsDamage(t *testing.T) {
 	r := openRW(t, dir, Options{})
 	sid, senv := shared("to be damaged")
 	_, _ = r.Put(sid, pack.TypeChunk, senv)
-	_, _ = r.Put(pid(5), pack.TypePlain, []byte("plain reflist object"))
+	_, _ = r.Put(plainID("plain reflist object"), pack.TypePlain, []byte("plain reflist object"))
 	if err := r.Flush(); err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +210,7 @@ func TestCheckDetectsDamage(t *testing.T) {
 	if err := os.WriteFile(plainPack, b, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := r.Get(pid(5)); !errors.Is(err, pack.ErrChecksum) {
+	if _, _, err := r.Get(plainID("plain reflist object")); !errors.Is(err, pack.ErrChecksum) {
 		t.Fatalf("Get of flipped plain object err = %v", err)
 	}
 	_ = os.WriteFile(filepath.Join(dir, packsDir, "stray.txt"), nil, 0o600)
@@ -233,15 +237,20 @@ func TestSnapshots(t *testing.T) {
 	r := openRW(t, dir, Options{})
 	defer func() { _ = r.Close() }()
 	c := ClientIDFromPublicKey([]byte("pubkey"))
-	if err := r.AddSnapshot(c, time.Unix(1, 0), pid(1)); !errors.Is(err, ErrNotFound) {
+	rl := plainID("reflist")
+	if err := r.AddSnapshot(c, time.Unix(1, 0), pid(1), rl); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("ref to missing object err = %v", err)
 	}
 	putMeta(t, r, 1, []byte("snapshot"))
-	if err := r.AddSnapshot(c, time.Unix(1, 0), pid(1)); err != nil {
+	if err := r.AddSnapshot(c, time.Unix(1, 0), pid(1), rl); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("ref to missing reflist err = %v", err)
+	}
+	_, _ = r.Put(rl, pack.TypePlain, []byte("reflist"))
+	if err := r.AddSnapshot(c, time.Unix(1, 0), pid(1), rl); err != nil {
 		t.Fatal(err)
 	}
 	refs, err := r.Snapshots(&c)
-	if err != nil || len(refs) != 1 || refs[0].ID != pid(1) || refs[0].TimeNs != 1e9 {
+	if err != nil || len(refs) != 1 || refs[0].ID != pid(1) || refs[0].RefList != rl || refs[0].TimeNs != 1e9 {
 		t.Fatalf("Snapshots = %+v %v", refs, err)
 	}
 }
@@ -310,6 +319,7 @@ func TestPutValidation(t *testing.T) {
 		"chunk as meta":   {sid, pack.TypeMeta, senv},
 		"garbage chunk":   {pid(3), pack.TypeChunk, []byte("not an envelope at all, long enough to parse.....")},
 		"type 9":          {pid(4), 9, nil},
+		"plain wrong ID":  {pid(6), pack.TypePlain, []byte("p")},
 	} {
 		if _, err := r.Put(c.id, c.t, c.blob); err == nil {
 			t.Errorf("%s accepted", name)
@@ -400,5 +410,44 @@ func TestCheckProblems(t *testing.T) {
 	rep, _ = r.Check()
 	if !strings.Contains(strings.Join(rep.Problems, "\n"), "unindexed pack file") {
 		t.Fatalf("unindexed file not reported: %v", rep.Problems)
+	}
+}
+
+func TestFileCache(t *testing.T) {
+	dir := newRepo(t)
+	r := openRW(t, dir, Options{TargetSize: 1})
+	defer func() { _ = r.Close() }()
+	r.files = newFileCache(2)
+	for i := range 5 {
+		putMeta(t, r, byte(i), []byte{byte(i)})
+	}
+	if err := r.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		for i := range 5 {
+			if _, _, err := r.Get(pid(byte(i))); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if len(r.files.files) != 2 || len(r.files.order) != 2 {
+		t.Fatalf("cache holds %d files", len(r.files.files))
+	}
+	// A handle evicted while in use is closed on release.
+	l, _, _ := r.idx.Get(pid(0))
+	f, release, err := r.files.open(l.Pack, r.packPath(r.packs[l.Pack].Name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i < 5; i++ {
+		_, _, _ = r.Get(pid(byte(i)))
+	}
+	if _, err := f.Stat(); err != nil {
+		t.Fatal("in-use handle closed early")
+	}
+	release()
+	if _, err := f.Stat(); err == nil {
+		t.Fatal("evicted handle not closed on release")
 	}
 }

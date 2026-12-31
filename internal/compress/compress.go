@@ -75,6 +75,9 @@ func NewCompressor(level int) (*Compressor, error) {
 // Level returns the configured zstd level.
 func (c *Compressor) Level() int { return c.level }
 
+// MaxSize is the largest plaintext Decompress accepts (largest chunk).
+const MaxSize = 64 << 20
+
 // Compress appends the encoded form of src to dst and returns it with the
 // algorithm used. If compression does not make src smaller (S-3.2) the
 // result is src itself with None.
@@ -99,7 +102,7 @@ func decoder() (*zstd.Decoder, error) {
 	decOnce.Do(func() {
 		dec, decErr = zstd.NewReader(nil,
 			zstd.WithDecoderConcurrency(0),
-			zstd.WithDecoderMaxMemory(64<<20), // largest chunk is 64 MiB
+			zstd.WithDecoderMaxMemory(MaxSize),
 			zstd.IgnoreChecksum(true),
 		)
 	})
@@ -121,7 +124,7 @@ func Decompress(dst, src []byte, alg Algorithm, size int) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		if size < 0 || size > 64<<20 {
+		if size < 0 || size > MaxSize {
 			return nil, fmt.Errorf("%w: size %d out of range", ErrSize, size)
 		}
 		if cap(dst)-len(dst) < size {

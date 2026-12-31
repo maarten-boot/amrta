@@ -31,8 +31,12 @@ All pending until code exists.
 - T-135 → S-6.3 — pack rotation at target size; data and meta in separate packs — `TestRotation`, `TestPutGet` (repo) — **pass**
 - T-136 → S-10.3 — config file checksum mismatch refused — `TestConfigChecksum` (repo) — **pass**
 - T-140 → S-4.6, ADR-0006 P-7 — repo Put refuses poisoned shared chunks, wrong envelope modes, garbage; one process per repo (lock) — `TestPutValidation`, `TestLockAndErrors` (repo) — **pass**
-- T-137 → S-2.1, S-5.3 — local backup of a file set; second run writes no new data blocks — int (M2c) — pending
-- T-138 → S-9.1, S-4.7 — restore of files/dirs/symlinks byte-identical; key mismatch reported — int (M2c) — pending
+- T-137 → S-2.1, S-5.3 — local backup (full and shared mode); second run stores no new chunk and keeps the start point's tree ID; snapshot refs carry RefList — `TestBackupRestore` (backup) — **pass**
+- T-138 → S-9.1, S-4.7, S-1.8 — restore of files/dirs/symlinks/FIFOs byte-identical with mode and mtime (incl. setuid, read-only dirs, non-UTF-8 names); sparse holes; devices/sockets skipped; overwrite refused unless asked; verify without writing — `TestBackupRestore`, `TestRestoreOverwrite` (backup), `TestSparseAndSpecials`, `TestIntegrityErrors`, `TestHelpers` (restore) — **pass**
+- T-141 → S-4.4, S-10.3 — meta objects: compressed/uncompressed round trip, stable ID, wrong key/ID/length prefix rejected — `TestMetaRoundTrip`, `TestMetaErrors`, `TestPlainID` (object) — **pass**
+- T-142 → S-1.1 — several start points: intermediate dirs with metadata, siblings excluded, nested start points folded — `TestMultiplePaths` (backup) — **pass**
+- T-143 → ADR-0006 P-11 — bad options rejected; cancellation stops the run without a snapshot; race detector clean — `TestOptionsAndCancel` (backup), `make race` — **pass**
+- T-144 → ADR-0006 P-14, S-8.5 — plain object ID = BLAKE3 of bytes enforced; snapshot ref needs stored snapshot and RefList; pack file handle cache closes evicted handles after last use — `TestPutValidation`, `TestSnapshots`, `TestFileCache` (repo) — **pass**
 - T-139 → S-11.1 — CLI init/key/backup/snapshots/ls/restore/check end to end on a temp repo — e2e (M2d) — pending
 
 ## Examples and registry
@@ -47,7 +51,7 @@ All pending until code exists.
 - T-14 → S-1.8 — sparse 1 GiB file with 4 KiB data: stored ≈ 4 KiB, restored sparse — int
 - T-15 → S-1.9 — FIFO/device metadata round-trip — sys (root)
 - T-16 → S-1.10 — file growing during read: retry then warning, exit 1 — int
-- T-17 → S-1.11 — unreadable file: logged, continue, exit 1 — int
+- T-17 → S-1.11 — unreadable file / missing start point: reported, backup continues, snapshot valid (exit code in M2d) — `TestUnreadable` (backup) — **pass** (library)
 
 ## Chunking / identity
 - T-20 → S-2.1 — insert 1 byte at start of 10 MiB file: ≥ 95 % chunks reused — `TestShiftResistance` — **pass**
@@ -73,7 +77,7 @@ All pending until code exists.
 - T-42 → S-4.2 — default policy: `/usr/bin/x` shared, `/etc/shadow` full — unit
 - T-43 → S-4.4 — server storage contains no plaintext path names (grep packs/DB) — int
 - T-44 → S-4.6 — upload with ID ≠ BLAKE3(ciphertext) rejected — `TestVerifyShared` (unit; server integration in M4) — **pass**
-- T-45 → S-4.7 — tampered chunk on server → restore fails with integrity error — int
+- T-45 → S-4.7 — tampered chunk on server → restore/verify report integrity error; wrong key cannot open snapshot — `TestTamperedChunk` (backup) — **pass**
 - T-46 → S-4.8 — wrong passphrase rejected; recovery key restores access — `TestKeyFile`, `TestKeyFileTamper`, `TestKeyFileValidation`, `FuzzUnmarshalKeyFile` (unit) — **pass**
 - T-47 → S-4.5 — AEAD test vectors; nonce uniqueness in full mode — `TestFullRoundTrip` (random nonce), `TestParseHeader`, `FuzzOpen` (unit) — **pass**
 
@@ -115,7 +119,7 @@ All pending until code exists.
 - T-103 → S-12.5 — server runs on SELinux enforcing without denials — sys
 
 ## Non-functional
-- T-110 → S-20.4 — throughput benchmarks meet targets — bench
+- T-110 → S-20.4 — throughput benchmarks meet targets — `BenchmarkBackup` (first measure 260 MB/s, 6 cores, 64 MiB mixed; full run M2e) — partial
 - T-111 → S-20.6 — client RSS < 512 MiB for 10 M files — bench
 - T-113 → S-20.10 — go-licenses: no GPL/AGPL/unknown deps; SPDX header in every .go file — `make licenses`, `scripts/check-spdx.sh` — **pass** (local)
 - T-115 → S-20.8 — core (`internal/...`) coverage ≥ 85 % — `scripts/check-coverage.sh`, CI — **pass**
