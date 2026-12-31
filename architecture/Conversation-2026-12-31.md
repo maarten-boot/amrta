@@ -19,3 +19,12 @@
 - M2a: append-style seal/open APIs (I-3, T-130), 64 KiB seal 0.82 → 1.53 GB/s with buffer reuse.
 - ADR-0006 drafted (proposed): repo layout, self-describing pack records with BLAKE3-128 checksum on every record, data/meta packs, content-hash pack names, commit order, Pebble index keys, flock, config with BLAKE3 trailer, snapshot refs in Pebble, dedup order, parallel pipeline, restore/verify. O-7 CLI needed in M2d (recommend kong).
 - Awaiting user OK on ADR-0006 P-1..P-12 and O-7.
+
+## M2b
+- User pushed 5155df3; approved ADR-0006 and kong (O-7).
+- `internal/pack` (format P-2, goldens F-12/F-13, FuzzScan), `internal/index` (Pebble v2.1.7), `internal/repo` (P-1, P-4..P-9, Check).
+- Finding: Pebble locks its dir even read-only → repo lock exclusive for readers too; ADR-0006 P-7 amended.
+- Added: repo Put validates envelopes and shared IDs (S-4.6 at storage layer).
+- Makefile exports TMPDIR=./tmp so t.TempDir() stays in the project.
+- Licences: Pebble pulls 45 modules, all permissive (Apache-2.0/BSD/MIT); sentry-go via cockroachdb/errors noted.
+- make ci green; core coverage 90.9 %.

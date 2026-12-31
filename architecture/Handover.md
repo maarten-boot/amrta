@@ -1,19 +1,19 @@
 # Handover — amrta
 
-Snapshot 2026-12-31, M2a done, ADR-0006 proposed.
+Snapshot 2026-12-31, M2b done.
 
 ## State
-- M0, M1 complete. M2 started. origin/main `ff144ac`; local M2a commit awaits push. CI 6/6 green; nightly fuzz green.
-- Core library: `internal/{hash,chunker,classify,compress,crypt,format}` + `cli,version,exitcode`.
-- Decisions: Pebble index (ADR-0001), chunking/keys frozen (ADR-0002), entropy classifier + deterministic zstd (ADR-0003, Spec S-3.4), crypto design (ADR-0004), canonical CBOR formats (ADR-0005). ADR-0006 (repo/packs/index/pipeline) **proposed**. MIT, Go 1.27.5, no CGO.
+- M0, M1 complete. M2a + M2b done. origin/main `5155df3`; local M2b commit awaits push.
+- Packages: `internal/{hash,chunker,classify,compress,crypt,format}` (M1), `internal/{pack,index,repo}` (M2b), `cli,version,exitcode`.
+- ADRs 0001–0006 accepted. O-7 → kong. MIT, Go 1.27.5, no CGO. Pebble v2.1.7.
 
 ## Stopped at
-- M2a done: append-style crypt APIs (T-130). ADR-0006 drafted; awaiting user OK on P-1..P-12 and O-7 (CLI library, recommend kong).
+- M2b done: pack format v1, Pebble index, repo (Put/Get/Missing/Flush/AddSnapshot/Check, crash recovery). make ci green, core coverage 90.9 %.
 
 ## Next
-1. After OK: M2b `internal/pack` (format P-2, golden → Formats.md), `internal/index` (Pebble v2.1.7), `internal/repo` (P-1, P-4..P-9).
-2. M2c backup pipeline + restore/verify; M2d CLI; M2e perf + crosscheck.
-3. O-2..O-4 before M4/M5.
+1. M2c `internal/backup`: parallel pipeline (ADR-0006 P-11) for regular files/dirs/symlinks → trees → snapshot → RefList → `repo.AddSnapshot`. Use `SealFullTo`/`SealSharedTo` with reused buffers; full-mode dedup check before compress (P-10).
+2. M2c `internal/restore` + verify (S-4.7); file handle cache in repo.Get.
+3. M2d CLI with kong (add `github.com/alecthomas/kong` v1.17.0, `golang.org/x/term` v0.49.0); M2e perf + crosscheck.
 
 ## How to run
 - `make ci`; `make fuzz` (FUZZTIME); `make bench`; `make cover`.
@@ -31,6 +31,7 @@ Snapshot 2026-12-31, M2a done, ADR-0006 proposed.
 - Goldens pin repository format (registry: architecture/Formats.md, checked by `make checks`) (chunker, classify, compress, crypt, format): never update without a format version bump.
 - format decodes canonical CBOR only: any new field ⇒ new object version.
 - Names/paths are []byte (not UTF-8 strings).
-- Temp files in ./tmp (git-ignored). Claude cannot push: user runs `git push`; Claude verifies with gh read-only.
+- Temp files in ./tmp (git-ignored); Makefile sets TMPDIR=./tmp — when running `go test` by hand use `TMPDIR=$PWD/tmp go test ...`.
+- One process per repo (Pebble lock), readers too. Claude cannot push: user runs `git push`; Claude verifies with gh read-only.
 - Go tool versions: `go list -m <mod>@latest`, not GitHub releases.
 - Conversation log is per day: architecture/Conversation-2026-12-31.md.

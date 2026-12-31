@@ -25,8 +25,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Nightly fuzz workflow `fuzz-nightly` (5 min per target; crashing inputs uploaded as artifact, 14 days).
 
 - `crypt`: append-style `SealFullTo`, `SealMetaTo`, `SealSharedTo`, `OpenTo`, `OpenSharedTo` (reuse buffers).
-- ADR-0006 (proposed): repository layout, pack format, index keys, crash order, backup pipeline.
+- ADR-0006 (accepted): repository layout, pack format, index keys, crash order, backup pipeline.
+- `internal/pack`: pack file v1 writer, reader, scanner (per-record BLAKE3-128 checksum, trailer, content-hash names).
+- `internal/index`: Pebble v2 index (block locations, pack table, snapshot refs).
+- `internal/repo`: local repository (init/open/lock, config with checksum, put/get/missing with envelope validation, pack rotation, crash recovery, snapshot refs, keyless `check`).
+- Dependency: `github.com/cockroachdb/pebble/v2` v2.1.7 (BSD-3).
 
 ### Changed
 - CI fuzz job on push/PR: 10 s per target (was 30 s).
+- Tests write temp dirs under `./tmp` (`TMPDIR` set by the Makefile).
 - Spec S-1.4, S-4.1, S-10.3 aligned with code (crosscheck 2026-12-31-01); new S-0.7.

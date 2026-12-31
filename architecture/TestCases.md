@@ -20,16 +20,17 @@ All pending until code exists.
 - T-123 → S-1.4–S-1.9 — entry consistency rules (names, type-specific fields, sizes vs chunks/holes, hardlink head/members, xattr order) — `TestEntryValidation`, `TestTreeValidation` — **pass**
 - T-124 → S-2.4, S-3.4 — repo config round trip and validation — `TestConfig` — **pass**
 - T-125 → S-8.5 — snapshot and reflist round trip, sort/dedup, validation — `TestSnapshot`, `TestRefList` — **pass**
-- T-126 → S-10.3 — plain objects (config, ref list) with a bit flip in a pack are rejected by the per-blob BLAKE3 checksum — unit/int — pending (M2)
+- T-126 → S-10.3 — plain objects (config, ref list) with a bit flip in a pack are rejected by the per-blob BLAKE3 checksum — `TestCheckDetectsDamage` (repo), `TestReadRecordErrors` (pack) — **pass**
 
 ## Storage (ADR-0006)
 - T-130 → S-20.4 — append-style seal/open keep dst prefix, match allocating forms, fewer allocations; tamper rejected — `TestAppendAPIs`, `BenchmarkSealFullTo64K` — **pass**
-- T-131 → S-6.3, S-10.3 — pack round trip; any bit flip in header/record/blob detected; truncated tail cut at last good record — unit (M2b) — pending
-- T-132 → S-0.7 — pack layout frozen (golden) — unit (M2b) — pending
-- T-133 → S-6.2 — index put/get/has batch; missing-query returns exactly the absent IDs — unit (M2b) — pending
-- T-134 → S-6.9 — crash between pack rename and index commit: pack re-indexed on open; files in tmp/ removed — int (M2b) — pending
-- T-135 → S-6.3 — pack rotation at target size; data and meta in separate packs — unit (M2b) — pending
-- T-136 → S-10.3 — config file checksum mismatch refused — unit (M2b) — pending
+- T-131 → S-6.3, S-10.3 — pack round trip; any bit flip in header/record/blob detected; truncated tail cut at last good record — `TestRoundTrip`, `TestBitFlips`, `TestTruncated`, `TestReadRecordErrors`, `TestWriterErrors`, `TestWriteFailure`, `TestParseHeader`, `FuzzScan` (pack) — **pass**
+- T-132 → S-0.7 — pack and index value layouts frozen (golden F-12, F-13) — `TestGolden` (pack), `TestValueLayout` (index) — **pass**
+- T-133 → S-6.2 — index commit/get/missing, persistence, pack numbers, snapshot refs, corrupt values and foreign versions rejected — `TestCommitGetMissing`, `TestSnapshots`, `TestOpenErrors`, `TestCorruptValues` (index); `TestPutGet`, `TestSnapshots`, `TestConcurrentPut` (repo) — **pass**
+- T-134 → S-6.9 — crash between pack rename and index commit: pack re-indexed on open; files in tmp/ removed; damaged orphan left with warning — `TestCrashRecovery`, `TestCheckProblems` (repo) — **pass**
+- T-135 → S-6.3 — pack rotation at target size; data and meta in separate packs — `TestRotation`, `TestPutGet` (repo) — **pass**
+- T-136 → S-10.3 — config file checksum mismatch refused — `TestConfigChecksum` (repo) — **pass**
+- T-140 → S-4.6, ADR-0006 P-7 — repo Put refuses poisoned shared chunks, wrong envelope modes, garbage; one process per repo (lock) — `TestPutValidation`, `TestLockAndErrors` (repo) — **pass**
 - T-137 → S-2.1, S-5.3 — local backup of a file set; second run writes no new data blocks — int (M2c) — pending
 - T-138 → S-9.1, S-4.7 — restore of files/dirs/symlinks byte-identical; key mismatch reported — int (M2c) — pending
 - T-139 → S-11.1 — CLI init/key/backup/snapshots/ls/restore/check end to end on a temp repo — e2e (M2d) — pending
@@ -108,7 +109,7 @@ All pending until code exists.
 - T-93 → S-9.6 — diff between snapshots lists added/changed/removed — int
 
 ## Verify / CLI / ops
-- T-100 → S-10.1 — corrupted pack byte detected by `check` — int
+- T-100 → S-10.1 — corrupted pack byte, missing pack file, index/pack mismatch, unindexed file detected by `check` — `TestCheckDetectsDamage`, `TestCheckProblems` (repo; server command in M4) — **pass**
 - T-101 → S-11.4 — exit codes 0/1/2/3 per scenario — int
 - T-102 → S-12.1 — packages install + service starts on Debian/Ubuntu/Rocky/Fedora — sys
 - T-103 → S-12.5 — server runs on SELinux enforcing without denials — sys

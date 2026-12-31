@@ -2,6 +2,9 @@
 # Max 2 parallel jobs on shared build hosts (CLAUDE.md).
 export GOFLAGS := -p=2
 export CGO_ENABLED := 0
+# Temp files only under ./tmp (CLAUDE.md): t.TempDir() and go's work dirs.
+export TMPDIR := $(CURDIR)/tmp
+$(shell mkdir -p $(TMPDIR))
 
 TOOL    := go tool -modfile=tools/go.mod
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)

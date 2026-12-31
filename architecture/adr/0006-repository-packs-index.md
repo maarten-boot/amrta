@@ -1,6 +1,6 @@
 # ADR-0006 Repository layout, pack files, index, backup pipeline (v1)
 
-Status: **proposed** (2026-12-31). Needs user OK on P-1..P-12 before M2b.
+Status: **accepted** (2026-12-31, user approved P-1..P-12 and kong for O-7). P-7 amended in M2b (exclusive lock for readers too).
 Context: Spec S-6.2, S-6.3, S-6.9, S-10.1, S-10.3, S-4.7, S-5.3, S-8.5, S-20.4, S-20.9; ADR-0001 (Pebble), ADR-0004 (envelopes), ADR-0005 (objects).
 
 M2 builds the storage the server will use in M4: a local repository directory.
@@ -11,7 +11,7 @@ it in-process in M2, over the network in M4.
 ```
 <repo>/
   config            repo config (format.Config CBOR ‖ BLAKE3-256 of it)   (P-8)
-  lock              flock: exclusive for writers, shared for readers       (P-7)
+  lock              flock: one process at a time                          (P-7)
   packs/<xx>/<name>.pack   sealed packs; <name> = hex BLAKE3-256 of file; <xx> = first 2 hex
   tmp/              packs being written; emptied on open                  (P-5)
   index/            Pebble database                                        (P-6)
@@ -63,9 +63,11 @@ Pack number (u32) instead of the 32-byte name keeps index values small (3 G bloc
 Refcount hint (S-6.2) is added in M6 with GC.
 
 ## P-7 Locking
-One writer per repository (exclusive `flock` on `lock`), any number of readers
-(shared lock). M4: the server process holds the writer lock and serialises
-per-client snapshot writes internally (S-6.8).
+One process per repository at a time (exclusive `flock` on `lock`), readers
+included: Pebble locks its directory even when opened read-only (found in M2b).
+Inside the process, `Repo` is safe for concurrent use. M4: the server process
+holds the lock and serialises per-client snapshot writes internally (S-6.8);
+clients never open the repository directly.
 
 ## P-8 Repo config file
 `config` = canonical CBOR of `format.Config` ‖ BLAKE3-256 of those bytes (S-10.3).
@@ -98,10 +100,11 @@ walker ─► R readers (default 2: read, classify, chunk) ─► W workers (GOM
 - `check --read-data` (client): decrypt and verify all or a sample (S-10.2).
 
 ## Dependencies
-- `github.com/cockroachdb/pebble/v2` v2.1.7 (BSD-3; pure Go, `CGO_ENABLED=0` works). Transitive deps checked with `make licenses` when added.
+- `github.com/cockroachdb/pebble/v2` v2.1.7 (BSD-3; pure Go, `CGO_ENABLED=0` works). Transitive deps (M2b, `make licenses` green): 16 Apache-2.0, 15 BSD-3, 13 MIT, 1 BSD-2 — all permissive. Includes `getsentry/sentry-go` via `cockroachdb/errors` (library only, sends nothing unless configured) and `prometheus/client_golang`. Apache-2.0 NOTICE files go into the M7 third-party notices.
+- Repo `Put` also validates envelopes (type ↔ mode, shared ID = BLAKE3(envelope)), so poisoning is refused at the storage layer, not only in the M4 API (S-4.6).
 - `golang.org/x/term` v0.49.0 (BSD-3) for passphrase prompts (M2d).
 
-## Open: CLI library (O-7), needed in M2d
+## CLI library (O-7) — decided: kong
 | option | licence | notes |
 |--------|---------|-------|
 | stdlib `flag` + own dispatcher | BSD-3 (Go) | no deps; but flags stop at first positional arg (`restore latest --target x` fails) unless hand-parsed; help text by hand |

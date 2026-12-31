@@ -21,10 +21,14 @@ deduplicating or stop opening. Rules:
 | F-9 | Meta-mode block ID | `c599805f99e5429e20752fbfee7cc38dcbdab4c486a937cd69520a67a290b1d3` | `internal/crypt` | `TestGolden` | 0004 |
 | F-10 | Shared-mode block ID of "abc" / "payload" | `470488ed67508e6f17f44f8f74eb4af9f695e3e3b5c144a1e116c7fd5a78c7bc` | `internal/crypt` | `TestGolden` | 0004 |
 | F-11 | Canonical CBOR sample tree (1110 B): SHA-256 | `feb62f61bf235f73e7ecf7e46ca4501719c6484e4e65396d1c88964cf2ca45ae` | `internal/format` | `TestGolden` | 0005 |
+| F-12 | Pack file v1, 3 sample records (1183 B): SHA-256 | `03866a10e40f2cb13a68de291ea57b830cb06da49399ca14eaa5d592f9c53096` | `internal/pack` | `TestGolden` | 0006 |
+| F-13 | Pack record checksum (BLAKE3-128 over id ‖ type ‖ len ‖ blob) | `e961688488a43ba6fca1afaea1229a70` | `internal/pack` | `TestGolden` | 0006 |
 
 Frozen without a single golden value (covered by the tests named):
 - Content key binary form: 72 B = SHA-256 ‖ BLAKE3 ‖ uint64 BE length; text `sha256hex:blake3hex:len`, lowercase only — `internal/hash` `TestBinaryRoundTrip`, `TestStringRoundTrip`.
 - Classifier threshold 7.95 bits/byte, sample 64 KiB, min sample 16 KiB, magic table — `internal/classify` `TestClassify`.
 - Envelope v1: header `"AM"`, version, mode, compression, aead, 2 reserved; 24 B nonce; 16 B tag — `internal/crypt` `TestParseHeader`.
 - HKDF labels `amrta/v1/{data,id,meta,ed25519,recovery,convergent-key,convergent-nonce}` — pinned through F-7..F-10.
+- Index values: block location 13 B (pack u32, offset u32, length u32, type u8), pack info 53 B; key prefixes `b`, `p`, `r`, `m` — `internal/index` `TestValueLayout`.
+- Repo config file: CBOR ‖ BLAKE3-256 — `internal/repo` `TestConfigChecksum`.
 - CBOR integer keys of Config, Tree/Entry, Snapshot, RefList (key 0 type, key 1 version) — pinned through F-11 and `TestCrossTypeAndVersion`.
