@@ -13,3 +13,9 @@
 - Code: 10 `Example*` functions; `architecture/Formats.md` + `scripts/check-formats.sh` (negative case verified).
 - CI: fuzz 10 s/target on push; new `fuzz-nightly.yml` (cron 03:17 UTC, 5 min/target, upload-artifact v7.0.2 pinned).
 - make ci green.
+
+## M2 start
+- CI ff144ac 6/6 green; push fuzz job 1m50 (was 4m32). Manual fuzz-nightly 52990464796 green, 40m38 (8 targets, not 10 as written in the crosscheck), no crashers.
+- M2a: append-style seal/open APIs (I-3, T-130), 64 KiB seal 0.82 → 1.53 GB/s with buffer reuse.
+- ADR-0006 drafted (proposed): repo layout, self-describing pack records with BLAKE3-128 checksum on every record, data/meta packs, content-hash pack names, commit order, Pebble index keys, flock, config with BLAKE3 trailer, snapshot refs in Pebble, dedup order, parallel pipeline, restore/verify. O-7 CLI needed in M2d (recommend kong).
+- Awaiting user OK on ADR-0006 P-1..P-12 and O-7.

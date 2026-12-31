@@ -24,6 +24,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `architecture/Formats.md` frozen-format golden registry; `scripts/check-formats.sh` in `make checks`.
 - Nightly fuzz workflow `fuzz-nightly` (5 min per target; crashing inputs uploaded as artifact, 14 days).
 
+- `crypt`: append-style `SealFullTo`, `SealMetaTo`, `SealSharedTo`, `OpenTo`, `OpenSharedTo` (reuse buffers).
+- ADR-0006 (proposed): repository layout, pack format, index keys, crash order, backup pipeline.
+
 ### Changed
 - CI fuzz job on push/PR: 10 s per target (was 30 s).
 - Spec S-1.4, S-4.1, S-10.3 aligned with code (crosscheck 2026-12-31-01); new S-0.7.

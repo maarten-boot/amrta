@@ -65,11 +65,16 @@ M1 scope (original list):
 - Object formats: chunk, file record, tree, snapshot; versioned (S-10.3, S-20.9).
 - Test vectors, fuzz targets, benchmarks.
 
-## M2 Local end-to-end
-- Pack writer/reader with per-blob BLAKE3 checksum (S-10.3, T-126), Pebble index, local repo dir backend.
-- Parallel backup pipeline: read → chunk → hash → classify/compress → seal (moved from M1, X-4).
-- Append-style seal APIs to avoid per-chunk allocations (I-3).
-- Backup file set → local repo; restore; verify hashes (S-4.7).
+## M2 Local end-to-end — in progress (ADR-0006 proposed)
+Steps: M2a append APIs + ADR ✔ (ADR awaiting OK) · M2b pack + index + repo · M2c pipeline + restore · M2d CLI (needs O-7) · M2e perf + crosscheck
+- [x] M2a Append-style seal/open APIs `SealFullTo`, `SealMetaTo`, `SealSharedTo`, `OpenTo`, `OpenSharedTo` (I-3, T-130): 64 KiB seal 0.82 → 1.53 GB/s.
+- [x] M2a ADR-0006 draft: repo layout, pack format, index keys, crash order, pipeline (P-1..P-12).
+- [ ] M2b `internal/pack` writer/reader (records with BLAKE3-128 checksum, trailer), golden + fuzz (T-126, T-131, T-132).
+- [ ] M2b `internal/index` (`index.Store`, Pebble v2) + `internal/repo` (init/open, lock, config file, put/get/has, pack rotation, tmp cleanup, orphan re-index, snapshot refs) (T-133–T-136).
+- [ ] M2c `internal/backup` parallel pipeline (P-11) for regular files, dirs, symlinks; trees, snapshot, RefList (T-137, T-52 local).
+- [ ] M2c `internal/restore` + verify (S-4.7, T-45, T-138); repo `check` (T-100).
+- [ ] M2d CLI `init`, `key`, `backup`, `snapshots`, `ls`, `restore`, `check` on local repo; `--password-file` / prompt (O-7) (T-139).
+- [ ] M2e benchmark vs S-20.4 first-backup target (T-110 partial); crosscheck.
 - Proves format before network.
 
 ## M3 Client walker + metadata
@@ -124,5 +129,5 @@ M1 scope (original list):
 - ~~O-5 Licence~~ → MIT (2026-12-30), S-20.10.
 - ~~O-8 Classifier probe~~ → byte entropy, integer fixed point (2026-12-30, ADR-0003).
 - ~~O-9 Object serialization~~ → deterministic CBOR, fxamacker/cbor (2026-12-30, S-10.4).
-- O-7 CLI library: stdlib `flag` vs `kong` vs `cobra` (decide before M3).
+- O-7 CLI library: stdlib `flag` vs `kong` vs `cobra` — needed in M2d (ADR-0006 table; recommend kong).
 - O-6 Remote: https://github.com/maarten-boot/amrta (created 2026-12-30); PUBLIC.

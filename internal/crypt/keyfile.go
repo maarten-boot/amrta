@@ -102,7 +102,8 @@ func (p slotParams) aad() []byte {
 }
 
 func wrap(kek []byte, p slotParams, mk MasterKey) slot {
-	nonce := randomNonce()
+	n := randomNonce()
+	nonce := n[:]
 	return slot{Params: p, Nonce: nonce, Wrapped: newAEAD(kek).Seal(nil, nonce, mk[:], p.aad())}
 }
 

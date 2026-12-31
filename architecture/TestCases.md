@@ -22,6 +22,18 @@ All pending until code exists.
 - T-125 → S-8.5 — snapshot and reflist round trip, sort/dedup, validation — `TestSnapshot`, `TestRefList` — **pass**
 - T-126 → S-10.3 — plain objects (config, ref list) with a bit flip in a pack are rejected by the per-blob BLAKE3 checksum — unit/int — pending (M2)
 
+## Storage (ADR-0006)
+- T-130 → S-20.4 — append-style seal/open keep dst prefix, match allocating forms, fewer allocations; tamper rejected — `TestAppendAPIs`, `BenchmarkSealFullTo64K` — **pass**
+- T-131 → S-6.3, S-10.3 — pack round trip; any bit flip in header/record/blob detected; truncated tail cut at last good record — unit (M2b) — pending
+- T-132 → S-0.7 — pack layout frozen (golden) — unit (M2b) — pending
+- T-133 → S-6.2 — index put/get/has batch; missing-query returns exactly the absent IDs — unit (M2b) — pending
+- T-134 → S-6.9 — crash between pack rename and index commit: pack re-indexed on open; files in tmp/ removed — int (M2b) — pending
+- T-135 → S-6.3 — pack rotation at target size; data and meta in separate packs — unit (M2b) — pending
+- T-136 → S-10.3 — config file checksum mismatch refused — unit (M2b) — pending
+- T-137 → S-2.1, S-5.3 — local backup of a file set; second run writes no new data blocks — int (M2c) — pending
+- T-138 → S-9.1, S-4.7 — restore of files/dirs/symlinks byte-identical; key mismatch reported — int (M2c) — pending
+- T-139 → S-11.1 — CLI init/key/backup/snapshots/ls/restore/check end to end on a temp repo — e2e (M2d) — pending
+
 ## Examples and registry
 - T-127 → S-10.4, S-2.1, S-2.5, S-4.5 — `Example*` functions for hash, chunker, classify, compress, crypt, format compile and match their `// Output:` — `ExampleSum`, `ExampleHasher`, `ExampleNew`, `ExampleNewFixed`, `ExampleClassify`, `ExampleCompressor`, `ExampleKeys_SealFull`, `ExampleSealShared`, `ExampleKeyFile`, `ExampleMarshal` — **pass**
 - T-128 → S-0.7 — every golden in `architecture/Formats.md` names an existing test; nightly fuzz job runs 5 min per target — `scripts/check-formats.sh`, CI job `fuzz-nightly` — **pass** (registry check); nightly pending first scheduled run

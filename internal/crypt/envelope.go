@@ -85,28 +85,41 @@ func ParseHeader(env []byte) (Header, error) {
 	return h, nil
 }
 
-func seal(a cipher.AEAD, h Header, nonce, payload, extraAAD []byte) []byte {
+// seal appends the envelope to dst and returns the extended slice.
+func seal(dst []byte, a cipher.AEAD, h Header, nonce, payload, extraAAD []byte) []byte {
 	hb := h.bytes()
-	env := make([]byte, 0, Overhead+len(payload))
-	env = append(env, hb[:]...)
-	env = append(env, nonce...)
-	aad := append(hb[:], extraAAD...)
-	return a.Seal(env, nonce, payload, aad)
+	dst = grow(dst, Overhead+len(payload))
+	dst = append(dst, hb[:]...)
+	dst = append(dst, nonce...)
+	var aadBuf [HeaderSize + 32]byte
+	aad := append(append(aadBuf[:0], hb[:]...), extraAAD...)
+	return a.Seal(dst, nonce, payload, aad)
 }
 
-func open(a cipher.AEAD, env, extraAAD []byte) ([]byte, error) {
-	hb := env[:HeaderSize]
-	aad := append(append(make([]byte, 0, HeaderSize+len(extraAAD)), hb...), extraAAD...)
-	out, err := a.Open(nil, env[HeaderSize:HeaderSize+NonceSize], env[HeaderSize+NonceSize:], aad)
+// open appends the decrypted payload of env to dst.
+func open(dst []byte, a cipher.AEAD, env, extraAAD []byte) ([]byte, error) {
+	var aadBuf [HeaderSize + 32]byte
+	aad := append(append(aadBuf[:0], env[:HeaderSize]...), extraAAD...)
+	out, err := a.Open(dst, env[HeaderSize:HeaderSize+NonceSize], env[HeaderSize+NonceSize:], aad)
 	if err != nil {
-		return nil, ErrAuth
+		return dst, ErrAuth
 	}
 	return out, nil
 }
 
-func randomNonce() []byte {
-	n := make([]byte, NonceSize)
-	if _, err := rand.Read(n); err != nil {
+// grow makes room for n more bytes in b without changing its length.
+func grow(b []byte, n int) []byte {
+	if cap(b)-len(b) >= n {
+		return b
+	}
+	nb := make([]byte, len(b), len(b)+n)
+	copy(nb, b)
+	return nb
+}
+
+func randomNonce() [NonceSize]byte {
+	var n [NonceSize]byte
+	if _, err := rand.Read(n[:]); err != nil {
 		panic(fmt.Sprintf("crypt: random: %v", err)) // crypto/rand never fails on supported systems
 	}
 	return n
@@ -121,8 +134,15 @@ func (k *Keys) FullID(ck hash.Key) BlockID {
 // SealFull encrypts a private chunk (S-4.1 full). payload is the
 // (possibly compressed) chunk; comp says how it was compressed.
 func (k *Keys) SealFull(ck hash.Key, payload []byte, comp compress.Algorithm) (BlockID, []byte) {
+	return k.SealFullTo(nil, ck, payload, comp)
+}
+
+// SealFullTo is SealFull appending the envelope to dst (reuse buffers in
+// hot loops). dst and payload must not overlap.
+func (k *Keys) SealFullTo(dst []byte, ck hash.Key, payload []byte, comp compress.Algorithm) (BlockID, []byte) {
 	id := k.FullID(ck)
-	return id, seal(newAEAD(k.data), Header{Mode: Full, Compression: comp}, randomNonce(), payload, id[:])
+	nonce := randomNonce()
+	return id, seal(dst, newAEAD(k.data), Header{Mode: Full, Compression: comp}, nonce[:], payload, id[:])
 }
 
 // MetaID returns the block ID of a metadata object with plaintext SHA-256 sum.
@@ -133,12 +153,24 @@ func (k *Keys) MetaID(sum [sha256.Size]byte) BlockID {
 // SealMeta encrypts a metadata object (S-4.4). sum is the SHA-256 of the
 // uncompressed object; payload its (possibly compressed) bytes.
 func (k *Keys) SealMeta(sum [sha256.Size]byte, payload []byte, comp compress.Algorithm) (BlockID, []byte) {
+	return k.SealMetaTo(nil, sum, payload, comp)
+}
+
+// SealMetaTo is SealMeta appending the envelope to dst.
+func (k *Keys) SealMetaTo(dst []byte, sum [sha256.Size]byte, payload []byte, comp compress.Algorithm) (BlockID, []byte) {
 	id := k.MetaID(sum)
-	return id, seal(newAEAD(k.meta), Header{Mode: Meta, Compression: comp}, randomNonce(), payload, id[:])
+	nonce := randomNonce()
+	return id, seal(dst, newAEAD(k.meta), Header{Mode: Meta, Compression: comp}, nonce[:], payload, id[:])
 }
 
 // Open decrypts a full- or meta-mode envelope stored under id.
 func (k *Keys) Open(id BlockID, env []byte) (payload []byte, comp compress.Algorithm, err error) {
+	return k.OpenTo(nil, id, env)
+}
+
+// OpenTo is Open appending the payload to dst. On error dst is returned
+// unchanged in length.
+func (k *Keys) OpenTo(dst []byte, id BlockID, env []byte) (payload []byte, comp compress.Algorithm, err error) {
 	h, err := ParseHeader(env)
 	if err != nil {
 		return nil, 0, err
@@ -152,8 +184,11 @@ func (k *Keys) Open(id BlockID, env []byte) (payload []byte, comp compress.Algor
 	default:
 		return nil, 0, fmt.Errorf("%w: %v envelope needs OpenShared", ErrFormat, h.Mode)
 	}
-	p, err := open(newAEAD(key), env, id[:])
-	return p, h.Compression, err
+	p, err := open(dst, newAEAD(key), env, id[:])
+	if err != nil {
+		return nil, 0, err
+	}
+	return p, h.Compression, nil
 }
 
 func convergent(ck hash.Key, groupSecret []byte) (key, nonce []byte) {
@@ -168,10 +203,16 @@ func SharedID(env []byte) BlockID { return blake3.Sum256(env) }
 // S-4.6). groupSecret may be nil (server-wide sharing, ADR-0004 A-3).
 // The result is deterministic for the same (ck, groupSecret, payload, comp).
 func SealShared(ck hash.Key, groupSecret, payload []byte, comp compress.Algorithm) (BlockID, []byte) {
+	return SealSharedTo(nil, ck, groupSecret, payload, comp)
+}
+
+// SealSharedTo is SealShared appending the envelope to dst.
+func SealSharedTo(dst []byte, ck hash.Key, groupSecret, payload []byte, comp compress.Algorithm) (BlockID, []byte) {
 	key, nonce := convergent(ck, groupSecret)
-	env := seal(newAEAD(key), Header{Mode: Shared, Compression: comp}, nonce, payload, nil)
+	start := len(dst)
+	out := seal(dst, newAEAD(key), Header{Mode: Shared, Compression: comp}, nonce, payload, nil)
 	clear(key)
-	return SharedID(env), env
+	return SharedID(out[start:]), out
 }
 
 // VerifyShared checks that env is a well-formed shared envelope whose ID is id.
@@ -194,11 +235,19 @@ func VerifyShared(id BlockID, env []byte) error {
 // OpenShared verifies and decrypts a shared envelope. The caller must still
 // check the decompressed plaintext against ck (S-4.7).
 func OpenShared(ck hash.Key, groupSecret []byte, id BlockID, env []byte) ([]byte, compress.Algorithm, error) {
+	return OpenSharedTo(nil, ck, groupSecret, id, env)
+}
+
+// OpenSharedTo is OpenShared appending the payload to dst.
+func OpenSharedTo(dst []byte, ck hash.Key, groupSecret []byte, id BlockID, env []byte) ([]byte, compress.Algorithm, error) {
 	if err := VerifyShared(id, env); err != nil {
 		return nil, 0, err
 	}
 	key, _ := convergent(ck, groupSecret)
 	defer clear(key)
-	p, err := open(newAEAD(key), env, nil)
-	return p, compress.Algorithm(env[4]), err
+	p, err := open(dst, newAEAD(key), env, nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	return p, compress.Algorithm(env[4]), nil
 }

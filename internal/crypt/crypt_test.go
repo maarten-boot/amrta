@@ -402,3 +402,66 @@ func BenchmarkSealFull64K(b *testing.B) {
 		k.SealFull(ck, data, compress.None)
 	}
 }
+
+// T-130: append-style APIs keep dst's prefix, match the allocating forms and
+// reuse the buffer (I-3).
+func TestAppendAPIs(t *testing.T) {
+	k := Derive(fixedMK())
+	data := []byte("append me")
+	ck := hash.Sum(data)
+	prefix := []byte("PFX")
+
+	buf := make([]byte, 0, 256)
+	buf = append(buf, prefix...)
+	id, out := k.SealFullTo(buf, ck, data, compress.None)
+	if !bytes.Equal(out[:3], prefix) || &out[0] != &buf[:1][0] {
+		t.Fatal("SealFullTo did not append in place")
+	}
+	got, _, err := k.OpenTo([]byte("X"), id, out[3:])
+	if err != nil || string(got) != "X"+string(data) {
+		t.Fatalf("OpenTo = %q, %v", got, err)
+	}
+
+	mid, menv := k.SealMetaTo(append([]byte(nil), prefix...), sha256.Sum256(data), data, compress.None)
+	if p, _, err := k.Open(mid, menv[3:]); err != nil || !bytes.Equal(p, data) {
+		t.Fatalf("SealMetaTo round trip: %v", err)
+	}
+
+	sid1, senv1 := SealShared(ck, nil, data, compress.None)
+	sid2, senv2 := SealSharedTo(append([]byte(nil), prefix...), ck, nil, data, compress.None)
+	if sid1 != sid2 || !bytes.Equal(senv1, senv2[3:]) {
+		t.Fatal("SealSharedTo differs from SealShared")
+	}
+	p, _, err := OpenSharedTo(append([]byte(nil), prefix...), ck, nil, sid2, senv2[3:])
+	if err != nil || !bytes.Equal(p, append(append([]byte(nil), prefix...), data...)) {
+		t.Fatalf("OpenSharedTo = %q, %v", p, err)
+	}
+
+	bad := bytes.Clone(out[3:])
+	bad[len(bad)-1] ^= 1
+	if _, _, err := k.OpenTo(nil, id, bad); !errors.Is(err, ErrAuth) {
+		t.Fatalf("tampered OpenTo err = %v", err)
+	}
+	if _, _, err := OpenSharedTo(nil, ck, nil, sid1, bad); err == nil {
+		t.Fatal("OpenSharedTo accepted wrong envelope")
+	}
+
+	big := make([]byte, 0, 64<<10+Overhead)
+	allocs := testing.AllocsPerRun(50, func() { _, _ = k.SealFullTo(big[:0], ck, data, compress.None) })
+	plain := testing.AllocsPerRun(50, func() { _, _ = k.SealFull(ck, data, compress.None) })
+	if allocs >= plain {
+		t.Fatalf("SealFullTo allocs %.0f, SealFull %.0f: no saving", allocs, plain)
+	}
+}
+
+func BenchmarkSealFullTo64K(b *testing.B) {
+	k := Derive(fixedMK())
+	data := make([]byte, 64<<10)
+	ck := hash.Sum(data)
+	buf := make([]byte, 0, len(data)+Overhead)
+	b.SetBytes(int64(len(data)))
+	b.ReportAllocs()
+	for b.Loop() {
+		k.SealFullTo(buf[:0], ck, data, compress.None)
+	}
+}
