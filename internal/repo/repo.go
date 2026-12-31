@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -77,6 +78,16 @@ type Repo struct {
 	files   *fileCache
 	closed  bool
 
+	// Background sealing (writer only): packs in flight, first error.
+	sealQ      chan *packWriter
+	sealerDone chan struct{}
+	stopOnce   sync.Once
+	inflight   int
+	sealed     *sync.Cond
+	sealErr    error
+	commitGen  atomic.Uint64 // bumped after each pack commit
+	shut       atomic.Bool   // set by Close before the index is closed
+
 	// Warnings found while opening (damaged or foreign files left in place).
 	Warnings []string
 
@@ -86,6 +97,7 @@ type Repo struct {
 
 type packWriter struct {
 	f    *os.File
+	af   *asyncFile
 	w    *pack.Writer
 	path string
 }
@@ -155,6 +167,7 @@ func Open(dir string, o Options) (*Repo, error) {
 	if r.target <= 0 {
 		r.target = pack.TargetSize
 	}
+	r.sealed = sync.NewCond(&r.mu)
 	if err := r.open(); err != nil {
 		r.release()
 		return nil, err
@@ -180,10 +193,26 @@ func (r *Repo) open() error {
 	if err := r.idx.Packs(func(p index.PackInfo) error { r.packs[p.Num] = p; return nil }); err != nil {
 		return err
 	}
-	if !r.ro {
-		return r.reindexOrphans()
+	if r.ro {
+		return nil
 	}
+	if err := r.reindexOrphans(); err != nil {
+		return err
+	}
+	r.sealQ, r.sealerDone = make(chan *packWriter, 4), make(chan struct{})
+	go r.sealer()
 	return nil
+}
+
+// stopSealer drains and stops the sealer goroutine (idempotent).
+func (r *Repo) stopSealer() {
+	if r.sealQ == nil {
+		return
+	}
+	r.stopOnce.Do(func() {
+		close(r.sealQ)
+		<-r.sealerDone
+	})
 }
 
 func readConfig(path string) (*format.Config, error) {
@@ -319,9 +348,16 @@ func (r *Repo) Close() error {
 		r.mu.Unlock()
 		return nil
 	}
-	err := r.flushLocked()
-	r.closed = true
 	r.mu.Unlock()
+	var err error
+	if !r.ro {
+		err = r.Flush()
+	}
+	r.mu.Lock()
+	r.closed = true
+	r.shut.Store(true)
+	r.mu.Unlock()
+	r.stopSealer()
 	if cerr := r.idx.Close(); err == nil {
 		err = cerr
 	}
@@ -332,6 +368,7 @@ func (r *Repo) Close() error {
 
 // release closes files and the index if still open (failed Open) and drops the lock.
 func (r *Repo) release() {
+	r.stopSealer()
 	r.files.close()
 	if r.idx != nil {
 		_ = r.idx.Close()

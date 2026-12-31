@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"math/rand/v2"
 	"strings"
 	"sync"
@@ -165,4 +166,30 @@ func BenchmarkCompress(b *testing.B) {
 	for b.Loop() {
 		dst, _ = c.Compress(dst[:0], src)
 	}
+}
+
+// Parallel Compress calls give the same bytes as sequential ones (S-3.4:
+// shared-mode IDs depend on them).
+func TestConcurrentDeterministic(t *testing.T) {
+	c, err := NewCompressor(DefaultLevel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputs := make([][]byte, 32)
+	want := make([][]byte, len(inputs))
+	for i := range inputs {
+		inputs[i] = bytes.Repeat([]byte(fmt.Sprintf("chunk %d payload ", i)), 2000+i*37)
+		want[i], _ = c.Compress(nil, inputs[i])
+	}
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			for i := range inputs {
+				if got, _ := c.Compress(nil, inputs[i]); !bytes.Equal(got, want[i]) {
+					t.Errorf("input %d: parallel output differs", i)
+				}
+			}
+		})
+	}
+	wg.Wait()
 }

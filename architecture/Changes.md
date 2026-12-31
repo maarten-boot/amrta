@@ -41,5 +41,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI fuzz job on push/PR: 10 s per target (was 30 s).
 - Tests write temp dirs under `./tmp` (`TMPDIR` set by the Makefile).
 - Coverage gate counts cross-package coverage (`-coverpkg=./internal/...`).
+- Performance (M2e): parallel zstd encoders, background pack sealing, async pack writes, index lookups outside the repository lock, reused chunker buffers (`chunker.NewBuffered`).
 - atime not recorded by default (Spec S-1.4, ADR-0006 P-15).
 - Spec S-1.4, S-4.1, S-10.3 aligned with code (crosscheck 2026-12-31-01); new S-0.7.

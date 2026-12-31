@@ -102,6 +102,16 @@ type splitter struct {
 
 // New returns a FastCDC Splitter reading from r.
 func New(r io.Reader, p Params) (Splitter, error) {
+	return NewBuffered(r, p, nil)
+}
+
+// BufferSize is the read buffer a Splitter for chunks up to maxChunk uses.
+func BufferSize(maxChunk int) int { return max(2*maxChunk, 256<<10) }
+
+// NewBuffered is New reusing buf as the read buffer when it holds at least
+// BufferSize(p.Max) bytes (saves an allocation per file). buf must not be
+// used elsewhere until the Splitter is done.
+func NewBuffered(r io.Reader, p Params, buf []byte) (Splitter, error) {
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
@@ -109,7 +119,7 @@ func New(r io.Reader, p Params) (Splitter, error) {
 	maskS := ^uint64(0) << (64 - (b + 2)) // harder to match below Avg
 	maskL := ^uint64(0) << (64 - (b - 2)) // easier to match above Avg
 	cut := func(data []byte) int { return cdcCut(data, p.Min, p.Avg, p.Max, maskS, maskL) }
-	return newSplitter(r, cut, p.Max), nil
+	return newSplitter(r, cut, p.Max, buf), nil
 }
 
 // NewFixed returns a Splitter producing size-byte chunks (last may be shorter).
@@ -117,11 +127,15 @@ func NewFixed(r io.Reader, size int) (Splitter, error) {
 	if size < MinSize || size > MaxSize {
 		return nil, fmt.Errorf("%w: fixed size %d outside [%d, %d]", ErrParams, size, MinSize, MaxSize)
 	}
-	return newSplitter(r, func(data []byte) int { return min(size, len(data)) }, size), nil
+	return newSplitter(r, func(data []byte) int { return min(size, len(data)) }, size, nil), nil
 }
 
-func newSplitter(r io.Reader, cut cutFunc, maxChunk int) *splitter {
-	return &splitter{r: r, cut: cut, max: maxChunk, buf: make([]byte, max(2*maxChunk, 256<<10))}
+func newSplitter(r io.Reader, cut cutFunc, maxChunk int, buf []byte) *splitter {
+	n := BufferSize(maxChunk)
+	if cap(buf) < n {
+		buf = make([]byte, n)
+	}
+	return &splitter{r: r, cut: cut, max: maxChunk, buf: buf[:n]}
 }
 
 func cdcCut(data []byte, minSize, avg, maxSize int, maskS, maskL uint64) int {

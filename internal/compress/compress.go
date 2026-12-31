@@ -12,6 +12,7 @@ package compress
 import (
 	"errors"
 	"fmt"
+	"runtime"
 	"sync"
 
 	"github.com/klauspost/compress/zstd"
@@ -60,7 +61,11 @@ func NewCompressor(level int) (*Compressor, error) {
 	}
 	enc, err := zstd.NewWriter(nil,
 		zstd.WithEncoderLevel(zstd.EncoderLevelFromZstd(level)),
-		zstd.WithEncoderConcurrency(1),
+		// Number of EncodeAll calls that may run in parallel. Each call
+		// still runs on one goroutine, so output does not depend on it
+		// (golden test, TestConcurrentDeterministic). With 1, all backup
+		// workers queued on a single encoder (M2e profile).
+		zstd.WithEncoderConcurrency(runtime.GOMAXPROCS(0)),
 		zstd.WithEncoderCRC(false), // chunk integrity comes from AEAD + content key
 		zstd.WithZeroFrames(true),
 		zstd.WithSingleSegment(true),

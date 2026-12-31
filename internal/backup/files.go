@@ -65,20 +65,27 @@ type chunkJob struct {
 	ref   format.ChunkRef
 }
 
+// readerBufs are reused for every file a reader handles.
+type readerBufs struct {
+	sample []byte
+	split  map[int][]byte // by max chunk size
+}
+
 func (e *engine) reader() {
-	sample := make([]byte, classify.SampleSize)
+	rb := &readerBufs{sample: make([]byte, classify.SampleSize), split: map[int][]byte{}}
 	for f := range e.files {
 		f.pending.Store(1)
 		if e.ctx.Err() != nil {
 			f.setErr(e.ctx.Err())
-		} else if err := e.readFile(f, sample); err != nil {
+		} else if err := e.readFile(f, rb); err != nil {
 			f.setErr(err)
 		}
 		f.done()
 	}
 }
 
-func (e *engine) readFile(f *fileTask, sample []byte) error {
+func (e *engine) readFile(f *fileTask, rb *readerBufs) error {
+	sample := rb.sample
 	fd, err := openNoATime(f.path)
 	if err != nil {
 		return err
@@ -93,7 +100,12 @@ func (e *engine) readFile(f *fileTask, sample []byte) error {
 	if f.class == classify.Compressed {
 		params = e.o.Config.Compressed.Params()
 	}
-	sp, err := chunker.New(fd, params)
+	buf, ok := rb.split[params.Max]
+	if !ok {
+		buf = make([]byte, chunker.BufferSize(params.Max))
+		rb.split[params.Max] = buf
+	}
+	sp, err := chunker.NewBuffered(fd, params, buf)
 	if err != nil {
 		return err
 	}

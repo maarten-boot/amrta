@@ -14,3 +14,8 @@ Root: `./tmp/` (project root, git-ignored)
 | ~/go/pkg/mod (golang.org/toolchain@go1.27.5) | Go toolchain auto-download | 2026-12-30 | Go cache, not project temp |
 | ./tmp/dbbench/ | O-1 index engine benchmark spike | 2026-12-30 | removed (code kept in architecture/adr/) |
 | ./tmp/Test*/, ./tmp/go-build*/ | `t.TempDir()` dirs and go work dirs via `TMPDIR` (Makefile); removed by `go test` | 2026-12-31 | transient |
+| ./tmp/bench/ | 1.1 GiB benchmark dataset (M2e) | 2026-12-31 | kept for re-run on idle host (ask before delete) |
+| ./tmp/benchgen/ | dataset generator (own go.mod) | 2026-12-31 | kept |
+| ./tmp/_benchprof/ | profiling harness (`_` keeps it out of ./...) | 2026-12-31 | kept |
+| ./tmp/benchrepo, benchkey, benchpw, prof/ | benchmark repo, key, profiles | 2026-12-31 | removed |
+| ./tmp/e2e/ | manual CLI test (M2d) | 2026-12-31 | removed |

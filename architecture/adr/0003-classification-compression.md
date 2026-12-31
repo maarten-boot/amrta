@@ -25,3 +25,8 @@ Anything library- or platform-dependent in that chain silently loses dedup (not 
 
 ## Measured
 - Classify: ~130 µs per file (64 KiB sample). zstd L3: ~370 MB/s per core (64 KiB text chunks).
+
+## Note (M2e, 2026-12-31)
+Encoder concurrency raised from 1 to GOMAXPROCS: it only bounds how many `EncodeAll` calls run in
+parallel; each call is single-goroutine, so output is unchanged (golden F-6 and
+`TestConcurrentDeterministic`). With 1, all backup workers serialised on one encoder.

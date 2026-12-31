@@ -26,6 +26,18 @@ func (r *Repo) Put(id pack.ID, t pack.Type, blob []byte) (added bool, err error)
 	if err := validate(id, t, blob); err != nil {
 		return false, err
 	}
+	// Index lookup outside the lock; a commit in between (commitGen moved)
+	// forces a second lookup, so a block is never written twice.
+	if r.shut.Load() {
+		return false, errors.New("repo: closed")
+	}
+	gen := r.commitGen.Load()
+	_, stored, err := r.idx.Get(id)
+	if err != nil {
+		return false, err
+	}
+	var full []*packWriter
+	defer func() { r.enqueue(full) }() // after unlock: the sealer needs the lock
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err := r.writable(); err != nil {
@@ -34,8 +46,13 @@ func (r *Repo) Put(id pack.ID, t pack.Type, blob []byte) (added bool, err error)
 	if _, ok := r.pending[id]; ok {
 		return false, nil
 	}
-	if _, ok, err := r.idx.Get(id); err != nil || ok {
-		return false, err
+	if !stored && r.commitGen.Load() != gen {
+		if _, stored, err = r.idx.Get(id); err != nil {
+			return false, err
+		}
+	}
+	if stored {
+		return false, nil
 	}
 	k := t.Kind()
 	for attempt := 0; ; attempt++ {
@@ -45,9 +62,7 @@ func (r *Repo) Put(id pack.ID, t pack.Type, blob []byte) (added bool, err error)
 		}
 		_, err = pw.w.Add(id, t, blob)
 		if errors.Is(err, pack.ErrFull) && attempt == 0 && pw.w.Len() > 0 {
-			if err := r.seal(k); err != nil {
-				return false, err
-			}
+			full = appendNonNil(full, r.detach(k))
 			continue
 		}
 		if err != nil {
@@ -57,11 +72,16 @@ func (r *Repo) Put(id pack.ID, t pack.Type, blob []byte) (added bool, err error)
 	}
 	r.pending[id] = struct{}{}
 	if r.writers[k].w.Size() >= r.target {
-		if err := r.seal(k); err != nil {
-			return false, err
-		}
+		full = appendNonNil(full, r.detach(k))
 	}
 	return true, nil
+}
+
+func appendNonNil(l []*packWriter, pw *packWriter) []*packWriter {
+	if pw == nil {
+		return l
+	}
+	return append(l, pw)
 }
 
 func validate(id pack.ID, t pack.Type, blob []byte) error {
@@ -95,6 +115,8 @@ func (r *Repo) writable() error {
 		return errors.New("repo: closed")
 	case r.ro:
 		return ErrReadOnly
+	case r.sealErr != nil:
+		return fmt.Errorf("repo: earlier pack write failed: %w", r.sealErr)
 	}
 	return nil
 }
@@ -107,30 +129,77 @@ func (r *Repo) writer(k pack.Kind) (*packWriter, error) {
 	if err != nil {
 		return nil, fmt.Errorf("repo: %w", err)
 	}
-	w, err := pack.NewWriter(f, k)
+	af := newAsyncFile(f)
+	w, err := pack.NewUnhashedWriter(af, k)
 	if err != nil {
+		_, _ = af.finish()
 		_ = f.Close()
 		_ = os.Remove(f.Name())
 		return nil, err
 	}
-	pw := &packWriter{f: f, w: w, path: f.Name()}
+	pw := &packWriter{f: f, af: af, w: w, path: f.Name()}
 	r.writers[k] = pw
 	return pw, nil
 }
 
-// seal finishes the open pack of kind k: trailer, fsync, rename to its
-// content name, fsync dir, then commit to the index (ADR-0006 P-5).
-func (r *Repo) seal(k pack.Kind) error {
+// detach takes the open pack of kind k out of service (caller holds mu).
+// An empty pack is dropped; a non-empty one counts as in flight and must be
+// passed to enqueue after the lock is released.
+func (r *Repo) detach(k pack.Kind) *packWriter {
 	pw := r.writers[k]
+	r.writers[k] = nil
 	if pw == nil {
 		return nil
 	}
-	r.writers[k] = nil
 	if pw.w.Len() == 0 {
+		_, _ = pw.af.finish()
 		_ = pw.f.Close()
-		return os.Remove(pw.path)
+		_ = os.Remove(pw.path)
+		return nil
 	}
-	name, err := pw.w.Close()
+	r.inflight++
+	return pw
+}
+
+// enqueue hands detached packs to the sealer (caller must not hold mu).
+func (r *Repo) enqueue(pws []*packWriter) {
+	for _, pw := range pws {
+		r.sealQ <- pw
+	}
+}
+
+// sealer seals packs in order, off the Put path (M2e: sealing under the
+// lock stalled every worker).
+func (r *Repo) sealer() {
+	defer close(r.sealerDone)
+	for pw := range r.sealQ {
+		info, err := r.sealPack(pw)
+		r.mu.Lock()
+		if err != nil {
+			if r.sealErr == nil {
+				r.sealErr = err
+			}
+		} else {
+			r.packs[info.Num] = info
+			for _, e := range pw.w.Entries() {
+				delete(r.pending, e.ID)
+			}
+			r.commitGen.Add(1)
+		}
+		r.inflight--
+		r.sealed.Broadcast()
+		r.mu.Unlock()
+	}
+}
+
+// sealPack finishes a pack: trailer, fsync, rename to its content name,
+// fsync dir, then commit to the index (ADR-0006 P-5). Runs without mu.
+func (r *Repo) sealPack(pw *packWriter) (index.PackInfo, error) {
+	_, err := pw.w.Close() // trailer + flush into the async writer
+	name, ferr := pw.af.finish()
+	if err == nil {
+		err = ferr
+	}
 	if err == nil {
 		err = pw.f.Sync()
 	}
@@ -139,73 +208,75 @@ func (r *Repo) seal(k pack.Kind) error {
 	}
 	if err != nil {
 		_ = os.Remove(pw.path)
-		return fmt.Errorf("repo: seal pack: %w", err)
+		return index.PackInfo{}, fmt.Errorf("repo: seal pack: %w", err)
 	}
 	dst := r.packPath(name)
 	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
-		return fmt.Errorf("repo: %w", err)
+		return index.PackInfo{}, fmt.Errorf("repo: %w", err)
 	}
 	if err := syncDir(filepath.Join(r.dir, packsDir)); err != nil {
-		return err
+		return index.PackInfo{}, err
 	}
 	if err := os.Rename(pw.path, dst); err != nil {
-		return fmt.Errorf("repo: %w", err)
+		return index.PackInfo{}, fmt.Errorf("repo: %w", err)
 	}
 	if err := syncDir(filepath.Dir(dst)); err != nil {
-		return err
+		return index.PackInfo{}, err
 	}
 	if r.afterRename != nil {
 		if err := r.afterRename(); err != nil {
-			return err
+			return index.PackInfo{}, err
 		}
 	}
 	info := index.PackInfo{
-		Num: r.idx.NextPackNum(), Name: name, Size: uint64(pw.w.Size()), Kind: k, //nolint:gosec // size ≤ pack.MaxSize
+		Num: r.idx.NextPackNum(), Name: name, Size: uint64(pw.w.Size()), Kind: pw.w.Kind(), //nolint:gosec // size ≤ pack.MaxSize
 		Count: uint32(pw.w.Len()), CreatedNs: time.Now().UnixNano(), //nolint:gosec // count bounded by pack size
 	}
 	if err := r.idx.Commit(info, pw.w.Entries()); err != nil {
-		return err
+		return index.PackInfo{}, err
 	}
-	r.packs[info.Num] = info
-	for _, e := range pw.w.Entries() {
-		delete(r.pending, e.ID)
-	}
-	return nil
+	return info, nil
 }
 
-// Flush seals and commits all open packs. After Flush every blob put so far
-// is durable and readable.
+// Flush seals and commits all open packs and waits for the sealer. After
+// Flush every blob put so far is durable and readable.
 func (r *Repo) Flush() error {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	if err := r.writable(); err != nil {
+		r.mu.Unlock()
 		return err
 	}
-	return r.flushLocked()
-}
-
-func (r *Repo) flushLocked() error {
-	if r.ro {
-		return nil
-	}
-	var first error
+	var full []*packWriter
 	for _, k := range []pack.Kind{pack.KindData, pack.KindMeta} {
-		if err := r.seal(k); err != nil && first == nil {
-			first = err
-		}
+		full = appendNonNil(full, r.detach(k))
 	}
-	return first
+	r.mu.Unlock()
+	r.enqueue(full)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for r.inflight > 0 {
+		r.sealed.Wait()
+	}
+	if r.sealErr != nil {
+		return fmt.Errorf("repo: pack write failed: %w", r.sealErr)
+	}
+	return nil
 }
 
 // Missing returns the IDs not stored (neither committed nor pending), in
 // input order (S-5.3).
 func (r *Repo) Missing(ids []pack.ID) ([]pack.ID, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	// Index first, then pending: a block moves from pending to the index
+	// only after its commit, so it is seen in at least one of the two.
+	if r.shut.Load() {
+		return nil, errors.New("repo: closed")
+	}
 	miss, err := r.idx.Missing(ids)
 	if err != nil {
 		return nil, err
 	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	out := miss[:0]
 	for _, id := range miss {
 		if _, ok := r.pending[id]; !ok {
@@ -218,6 +289,9 @@ func (r *Repo) Missing(ids []pack.ID) ([]pack.ID, error) {
 // Get reads and verifies a committed blob. Blobs still pending (not yet
 // flushed) return ErrNotFound.
 func (r *Repo) Get(id pack.ID) ([]byte, pack.Type, error) {
+	if r.shut.Load() {
+		return nil, 0, errors.New("repo: closed")
+	}
 	loc, ok, err := r.idx.Get(id)
 	if err != nil {
 		return nil, 0, err
@@ -247,12 +321,7 @@ func (r *Repo) Get(id pack.ID) ([]byte, pack.Type, error) {
 // points at uncommitted blocks (ADR-0006 P-5). Both the snapshot object and
 // its RefList must be stored.
 func (r *Repo) AddSnapshot(client ClientID, t time.Time, id, refList pack.ID) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if err := r.writable(); err != nil {
-		return err
-	}
-	if err := r.flushLocked(); err != nil {
+	if err := r.Flush(); err != nil {
 		return err
 	}
 	for _, x := range []pack.ID{id, refList} {

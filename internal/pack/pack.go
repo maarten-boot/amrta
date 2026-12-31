@@ -132,11 +132,26 @@ type Writer struct {
 
 // NewWriter writes a pack header of kind k to w.
 func NewWriter(w io.Writer, k Kind) (*Writer, error) {
+	return newWriter(w, k, true)
+}
+
+// NewUnhashedWriter is NewWriter without computing the pack name: Close
+// returns a zero name and the caller hashes the bytes itself (the repository
+// hashes off its lock, in the goroutine that writes the file).
+func NewUnhashedWriter(w io.Writer, k Kind) (*Writer, error) {
+	return newWriter(w, k, false)
+}
+
+func newWriter(w io.Writer, k Kind, hashed bool) (*Writer, error) {
 	if k != KindData && k != KindMeta {
 		return nil, fmt.Errorf("%w: pack kind %d", ErrFormat, k)
 	}
-	pw := &Writer{h: blake3.New(32, nil), kind: k}
-	pw.w = bufio.NewWriterSize(io.MultiWriter(w, pw.h), 1<<20)
+	pw := &Writer{kind: k}
+	if hashed {
+		pw.h = blake3.New(32, nil)
+		w = io.MultiWriter(w, pw.h)
+	}
+	pw.w = bufio.NewWriterSize(w, 1<<20)
 	hb := header(k)
 	pw.write(hb[:])
 	return pw, pw.err
@@ -214,7 +229,9 @@ func (pw *Writer) Close() ([32]byte, error) {
 		return [32]byte{}, pw.err
 	}
 	var name [32]byte
-	copy(name[:], pw.h.Sum(nil))
+	if pw.h != nil {
+		copy(name[:], pw.h.Sum(nil))
+	}
 	return name, nil
 }
 

@@ -43,3 +43,10 @@
 - `internal/clientcmd` with kong; cmd/amrta uses it (amrta-server keeps the skeleton until M4).
 - Manual e2e in ./tmp/e2e (removed): init → backup ×2 (0 new chunks) → snapshots → ls → restore (diff identical) → check --read-data; exit codes 0/1/2/3 verified.
 - Tests T-139, T-101; README quick start. make ci green; core coverage 88.5 %.
+
+## M2e performance
+- User pushed 371576f; continue M2e.
+- Clean 1.1 GiB dataset (text/random/small files). First CLI run 60 MB/s on 4 cores at ~1.1 cores CPU: serialised.
+- Profiles: zstd encoder concurrency 1 (all workers on one encoder) → fixed; seal under repo lock → background sealer; pack write/hash under lock → async per-pack writer; index lookups moved off lock (commit counter); chunker buffer per file → reused.
+- Host loaded by another session's C++ build (load 6–7.6): wall numbers noisy; CPU-based projection ≈ 170 MiB/s on 4 cores for mixed data; incompressible ≈ 400 MiB/s. Written to architecture/Benchmarks.md.
+- Open decision: zstd level 1 vs 3; file-key double hashing.

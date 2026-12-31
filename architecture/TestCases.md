@@ -119,7 +119,9 @@ All pending until code exists.
 - T-103 → S-12.5 — server runs on SELinux enforcing without denials — sys
 
 ## Non-functional
-- T-110 → S-20.4 — throughput benchmarks meet targets — `BenchmarkBackup` (first measure 260 MB/s, 6 cores, 64 MiB mixed; full run M2e) — partial
+- T-110 → S-20.4 — throughput benchmarks meet targets — `BenchmarkBackup`, `tmp/_benchprof`, CLI runs; see `architecture/Benchmarks.md` (M2e: ≈ 170 MiB/s projected on 4 cores for mixed data, loaded host) — partial, re-run on idle host
+- T-145 → S-20.6 — chunker with a reused (dirty) buffer cuts identically — `TestNewBuffered` (chunker) — **pass**
+- T-146 → S-3.4 — parallel zstd calls produce the same bytes as sequential ones — `TestConcurrentDeterministic` (compress) — **pass**
 - T-111 → S-20.6 — client RSS < 512 MiB for 10 M files — bench
 - T-113 → S-20.10 — go-licenses: no GPL/AGPL/unknown deps; SPDX header in every .go file — `make licenses`, `scripts/check-spdx.sh` — **pass** (local)
 - T-115 → S-20.8 — core (`internal/...`) coverage ≥ 85 % — `scripts/check-coverage.sh`, CI — **pass**

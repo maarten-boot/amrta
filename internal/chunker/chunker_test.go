@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"math/rand/v2"
 	"testing"
@@ -291,5 +292,36 @@ func BenchmarkCDC(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+// Reusing a (dirty) buffer gives the same chunks as a fresh one.
+func TestNewBuffered(t *testing.T) {
+	data := randBytes(1<<20, 11)
+	want := lengths(cdc(t, bytes.NewReader(data), DefaultParams))
+	buf := bytes.Repeat([]byte{0xAA}, BufferSize(DefaultParams.Max))
+	for range 2 {
+		s, err := NewBuffered(bytes.NewReader(data), DefaultParams, buf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []int
+		for {
+			c, err := s.Next()
+			if err != nil {
+				break
+			}
+			got = append(got, len(c.Data))
+		}
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Fatal("buffered splitter cuts differently")
+		}
+	}
+	if _, err := NewBuffered(bytes.NewReader(nil), Params{}, buf); err == nil {
+		t.Fatal("bad params accepted")
+	}
+	s, _ := NewBuffered(bytes.NewReader(data), DefaultParams, make([]byte, 10)) // too small: allocates
+	if c, err := s.Next(); err != nil || len(c.Data) == 0 {
+		t.Fatal(err)
 	}
 }

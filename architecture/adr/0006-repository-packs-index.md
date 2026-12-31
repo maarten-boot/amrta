@@ -51,6 +51,11 @@ On open: delete everything in `tmp/` (unfinished packs). A sealed pack present i
 record headers. So no index entry ever points at unsynced data, and no snapshot ref
 points at a missing block.
 
+Implementation (M2e): sealing runs in a background sealer goroutine, in order, at most 4 packs
+queued; each open pack is written and BLAKE3-hashed by its own goroutine, so `Put` only copies
+bytes under the lock. Block IDs stay in the pending set until their pack is committed; a commit
+counter makes `Put` re-check the index if a commit happened during its lookup.
+
 ## P-6 Index keys (Pebble v2, behind `index.Store`)
 | key | value |
 |-----|-------|
