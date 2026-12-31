@@ -66,10 +66,11 @@ vuln:
 licenses:
 	$(TOOL) go-licenses check ./... --disallowed_types=forbidden,restricted,reciprocal,unknown
 
-# T-1 (S-0.1) and T-113 (S-20.10).
+# T-1 (S-0.1), T-113 (S-20.10), T-128 (S-0.7).
 checks:
 	scripts/check-pinned-actions.sh
 	scripts/check-spdx.sh
+	scripts/check-formats.sh
 
 ci: fmt-check lint actionlint test race cover-check vuln licenses checks build cross
 

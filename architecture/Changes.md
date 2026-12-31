@@ -20,3 +20,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI job `test-arm64`.
 - `internal/crypt`: master key + HKDF subkeys, Ed25519 identity, key file with Argon2id passphrase and recovery slots, chunk envelope v1 (full / shared / meta) (ADR-0004).
 - `internal/format`: repository config, trees/entries, snapshots, ref lists in deterministic, canonical-only CBOR (ADR-0005).
+- `Example*` functions for hash, chunker, classify, compress, crypt, format (run as tests).
+- `architecture/Formats.md` frozen-format golden registry; `scripts/check-formats.sh` in `make checks`.
+- Nightly fuzz workflow `fuzz-nightly` (5 min per target; crashing inputs uploaded as artifact, 14 days).
+
+### Changed
+- CI fuzz job on push/PR: 10 s per target (was 30 s).
+- Spec S-1.4, S-4.1, S-10.3 aligned with code (crosscheck 2026-12-31-01); new S-0.7.

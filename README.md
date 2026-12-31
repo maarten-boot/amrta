@@ -3,7 +3,7 @@
 Self-hosted, multi-client, deduplicating incremental backup for Linux, written in Go.
 Name: Sanskrit *amṛta*, loosely "never-die".
 
-Status: early development (milestone M0). Not usable yet.
+Status: milestone M1 (core library) complete; no backup yet. Not usable yet.
 
 - Content-defined chunking; chunks identified by `[SHA-256, BLAKE3, length]`.
 - Per-path privacy: *full* (private per client) or *shared* (convergent encryption, deduplicated across clients).

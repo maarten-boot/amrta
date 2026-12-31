@@ -43,20 +43,22 @@ Steps: M1a hash + chunker ✔ · M1b classifier + zstd ✔ · M1c crypto ✔ · 
 - [x] M1d `internal/format`: Config, Tree/Entry, Snapshot, RefList; deterministic CBOR, canonical-only decoding (ADR-0005).
 - [x] Crosscheck 2026-12-31-01 (end of M1).
 
-## Crosscheck 2026-12-31-01 follow-ups (await user OK)
-- [ ] X-1 Spec S-4.1 shared: HKDF input = full content key.
-- [ ] X-2 Spec S-1.4: inode/dev in client cache only.
-- [ ] X-3 Spec S-10.3: integrity of plain objects via pack checksum (M2, T-126).
-- [ ] X-4 Plan: parallel pipeline → M2.
-- [ ] X-5 README status.
-- [ ] X-6 T-50a → T-129.
-- [ ] X-7 reference 7 unlisted tests in TestCases.
-- [ ] Examples: `Example*` functions for core packages.
-- [ ] I-1 fuzz: 10 s/target on push, nightly 5 min/target.
-- [ ] I-2 `architecture/Formats.md` golden registry.
-- [ ] I-3 append-style seal APIs (M2).
+## Crosscheck 2026-12-31-01 follow-ups (approved, applied 2026-12-31)
+- [x] X-1 Spec S-4.1 shared: HKDF input = full content key.
+- [x] X-2 Spec S-1.4: inode/dev in client cache only.
+- [x] X-3 Spec S-10.3: integrity of plain objects via pack checksum (M2, T-126 pending).
+- [x] X-4 Plan: parallel pipeline → M2.
+- [x] X-5 README status.
+- [x] X-6 T-50a → T-129 (T-126–T-128 used for new cases).
+- [x] X-7 reference 7 unlisted tests in TestCases.
+- [x] Examples: `Example*` functions for core packages (T-127).
+- [x] I-1 fuzz: 10 s/target on push, nightly 5 min/target (T-128).
+- [x] I-2 `architecture/Formats.md` golden registry + `scripts/check-formats.sh` (S-0.7, T-128).
+- [ ] I-3 append-style seal APIs → M2.
+
+M1 scope (original list):
 - FastCDC chunker + fixed chunker (S-2.1, S-2.2).
-- Hashing `[SHA-256, BLAKE3, len]` (S-2.5), parallel pipeline.
+- Hashing `[SHA-256, BLAKE3, len]` (S-2.5).
 - Classifier: magic bytes + compressibility probe (S-2.3).
 - zstd wrapper (S-3).
 - Crypto: key hierarchy, Argon2id wrap, HKDF, XChaCha20-Poly1305, convergent mode, block IDs (S-4).
@@ -64,7 +66,9 @@ Steps: M1a hash + chunker ✔ · M1b classifier + zstd ✔ · M1c crypto ✔ · 
 - Test vectors, fuzz targets, benchmarks.
 
 ## M2 Local end-to-end
-- Pack writer/reader, index, local repo dir backend.
+- Pack writer/reader with per-blob BLAKE3 checksum (S-10.3, T-126), Pebble index, local repo dir backend.
+- Parallel backup pipeline: read → chunk → hash → classify/compress → seal (moved from M1, X-4).
+- Append-style seal APIs to avoid per-chunk allocations (I-3).
 - Backup file set → local repo; restore; verify hashes (S-4.7).
 - Proves format before network.
 

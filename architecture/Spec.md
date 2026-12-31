@@ -23,12 +23,13 @@ Terms:
 - S-0.4 GUI/TUI: contrast raisable interactively and via config file; presets AA 4.5, AAA 7, Max 21, custom ratio.
 - S-0.5 Temp files only under `./tmp/` (git-ignored), tracked in TempFiles.md, cleaned when unused.
 - S-0.6 Docker images/volumes tracked in DockerImages.md, reviewed at each release.
+- S-0.7 Every frozen on-disk/wire encoding (golden) listed in `architecture/Formats.md` with the test that pins it; changing one needs a new format version.
 
 ## S-1 Tree walk and metadata (client)
 - S-1.1 Walk from configurable start points (default `/`).
 - S-1.2 Always skip `/proc`, `/sys`, `/dev`, `/run`, `/tmp`; configurable extra excludes (glob, path prefix, `.amrtaignore`-style file).
 - S-1.3 Stay on one filesystem per start point by default (`--one-file-system`); opt-in to cross.
-- S-1.4 Record per entry: type, path, mode, uid/gid (+ names), size, mtime/ctime/atime (ns), inode/dev (for change detection, hardlinks).
+- S-1.4 Record per entry: type, path, mode, uid/gid (+ names), size, mtime/ctime/atime (ns). inode/dev/ctime for change detection kept in the client cache only (S-5.1), not in snapshots; hardlinks recorded via link IDs (S-1.6).
 - S-1.5 Record xattrs (incl. `security.selinux`, `security.capability`) and POSIX ACLs.
 - S-1.6 Hardlinks: content stored once, restored as links.
 - S-1.7 Symlinks stored as target, not followed.
@@ -58,7 +59,7 @@ Terms:
 ## S-4 Privacy modes and encryption
 - S-4.1 Modes, per client default + per path policy (longest prefix wins):
   - **full**: per-client data key. Block ID = HMAC-SHA256(client_id_key, chunk key). No cross-client dedup.
-  - **shared**: convergent encryption. Chunk key → enc key via HKDF(BLAKE3 hash, optional group secret). Deterministic encryption (key unique per content). Cross-client dedup within group.
+  - **shared**: convergent encryption. Content key `[SHA-256, BLAKE3, len]` → enc key + nonce via HKDF(content key, salt = optional group secret). Deterministic encryption (key unique per content). Cross-client dedup within group.
 - S-4.2 Default policy: `/usr`, `/bin`, `/sbin`, `/lib*`, `/opt`, `/boot` → shared; everything else (incl. `/etc`, `/home`, `/root`, `/var`) → full.
 - S-4.3 No plain (unencrypted) mode.
 - S-4.4 Snapshot trees and file metadata always encrypted with client key, regardless of mode.
@@ -110,7 +111,7 @@ Terms:
 ## S-10 Integrity and verification
 - S-10.1 `check` (server): index ↔ packs consistency, ciphertext IDs for shared blocks.
 - S-10.2 `check --read-data` (client): download, decrypt, verify sample % or all.
-- S-10.3 Every object carries format version and checksum.
+- S-10.3 Every object carries a format version and is integrity-checked: encrypted envelopes by version header + AEAD tag; plain objects (repo config, ref list) by a per-blob BLAKE3 checksum in the pack/index (M2).
 - S-10.4 Metadata objects (file records, trees, snapshots) encoded as deterministic CBOR (RFC 8949 core deterministic encoding). (O-9)
 
 ## S-11 CLI and config

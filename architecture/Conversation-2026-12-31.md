@@ -4,3 +4,12 @@
 - User pushed 09eb303; CI run 52858017540 6/6 green. 0 artifacts, 0 releases, 0 PRs.
 - Crosscheck-2026-12-31-01: make ci green; 53 tests pass, 0 fail; core coverage 96.1 %; deps latest.
 - Mismatches X-1..X-7, examples proposal, improvements I-1..I-4. Fixes await user OK. Plan follow-ups + Handover updated.
+
+## Crosscheck fixes applied
+- User pushed 965b9f2 and approved all fixes.
+- Spec: S-1.4 (inode/dev in client cache only), S-4.1 (HKDF over full content key), S-10.3 (plain objects: per-blob BLAKE3 in pack, M2), new S-0.7 (golden registry).
+- Plan: parallel pipeline + append-style seal APIs moved to M2; follow-ups ticked. README status M1.
+- TestCases: T-50a → T-129; 7 tests referenced; new T-126 (pending M2), T-127 (examples), T-128 (registry + nightly fuzz).
+- Code: 10 `Example*` functions; `architecture/Formats.md` + `scripts/check-formats.sh` (negative case verified).
+- CI: fuzz 10 s/target on push; new `fuzz-nightly.yml` (cron 03:17 UTC, 5 min/target, upload-artifact v7.0.2 pinned).
+- make ci green.

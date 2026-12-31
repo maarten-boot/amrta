@@ -9,7 +9,7 @@ All pending until code exists.
 - T-3 → S-0.4 — contrast presets from config and interactively — unit — pending (v2)
 
 ## CLI skeleton
-- T-114 → S-11.4 — `--version` exit 0; no args / unknown command / bad flag exit 3; `-h` exit 0 — unit `internal/cli` — **pass**
+- T-114 → S-11.4 — `--version` exit 0; no args / unknown command / bad flag exit 3; `-h` exit 0 — `TestRun` (cli) — **pass**
 
 - T-117 → S-0.1 — workflows pass actionlint — `make actionlint`, CI — **pass**
 
@@ -20,6 +20,11 @@ All pending until code exists.
 - T-123 → S-1.4–S-1.9 — entry consistency rules (names, type-specific fields, sizes vs chunks/holes, hardlink head/members, xattr order) — `TestEntryValidation`, `TestTreeValidation` — **pass**
 - T-124 → S-2.4, S-3.4 — repo config round trip and validation — `TestConfig` — **pass**
 - T-125 → S-8.5 — snapshot and reflist round trip, sort/dedup, validation — `TestSnapshot`, `TestRefList` — **pass**
+- T-126 → S-10.3 — plain objects (config, ref list) with a bit flip in a pack are rejected by the per-blob BLAKE3 checksum — unit/int — pending (M2)
+
+## Examples and registry
+- T-127 → S-10.4, S-2.1, S-2.5, S-4.5 — `Example*` functions for hash, chunker, classify, compress, crypt, format compile and match their `// Output:` — `ExampleSum`, `ExampleHasher`, `ExampleNew`, `ExampleNewFixed`, `ExampleClassify`, `ExampleCompressor`, `ExampleKeys_SealFull`, `ExampleSealShared`, `ExampleKeyFile`, `ExampleMarshal` — **pass**
+- T-128 → S-0.7 — every golden in `architecture/Formats.md` names an existing test; nightly fuzz job runs 5 min per target — `scripts/check-formats.sh`, CI job `fuzz-nightly` — **pass** (registry check); nightly pending first scheduled run
 
 ## Walk / metadata
 - T-10 → S-1.2 — `/proc`,`/sys`,`/dev`,`/run`,`/tmp` never entered; custom excludes honoured — int
@@ -33,13 +38,13 @@ All pending until code exists.
 
 ## Chunking / identity
 - T-20 → S-2.1 — insert 1 byte at start of 10 MiB file: ≥ 95 % chunks reused — `TestShiftResistance` — **pass**
-- T-21 → S-2.1 — chunk sizes within min/max; deterministic across runs/machines (test vectors) — `TestBoundsAndAverage`, `TestReaderIndependence`, `TestGolden`, `FuzzChunker` — **pass**
-- T-22 → S-2.3 — JPEG/zip/random → `compressed`; text/binary ELF → `default`; misnamed file classified by content — `TestClassify`, `TestEntropy`, `TestEntropyGolden`, `FuzzClassify` (unit) — **pass**
+- T-21 → S-2.1 — chunk sizes within min/max; deterministic across runs/machines (test vectors) — `TestBoundsAndAverage`, `TestReaderIndependence`, `TestReaderErrors`, `TestGolden`, `FuzzChunker` — **pass**
+- T-22 → S-2.3 — JPEG/zip/random → `compressed`; text/binary ELF → `default`; misnamed file classified by content — `TestClassify`, `TestClassString`, `TestEntropy`, `TestEntropyGolden`, `TestLog2fp`, `FuzzClassify` (unit) — **pass**
 - T-23 → S-2.4 — two clients same file → identical chunk list — int
-- T-24 → S-2.5 — key matches reference SHA-256/BLAKE3 vectors — `TestSumVectors` — **pass**
+- T-24 → S-2.5 — key matches reference SHA-256/BLAKE3 vectors — `TestSumVectors`, `TestHasherMatchesSum` — **pass**
 - T-25 → S-2.7 — empty file zero chunks; tiny file one chunk — `TestSmallInputs` — **pass**
 
-- T-26 → S-2.5 — key binary/text round trip, canonical lowercase only — `TestBinaryRoundTrip`, `TestStringRoundTrip`, `FuzzParseKey` — **pass**
+- T-26 → S-2.5 — key binary/text round trip, canonical lowercase only — `TestBinaryRoundTrip`, `TestStringRoundTrip`, `TestCompare`, `FuzzParseKey` — **pass**
 - T-27 → S-2.2 — fixed chunker sizes; invalid params rejected — `TestFixed`, `TestValidate` — **pass**
 
 ## Compression
@@ -61,7 +66,7 @@ All pending until code exists.
 
 - T-48 → S-4.1 — full-mode IDs differ per client; shared IDs identical across clients, differ per group secret — `TestFullIDsPerClient`, `TestSharedDeterministic` (unit; T-40/T-41 integration in M5) — **pass**
 - T-49 → S-4.7, ADR-0004 A-4 — any bit flip or block swap fails to open — `TestFullTamper`, `TestMeta` — **pass**
-- T-50a → ADR-0004 — derivation labels / IDs frozen (golden, cross-checked with independent Python HKDF/HMAC/Ed25519) — `TestGolden` — **pass**
+- T-129 → ADR-0004, S-4.10 — subkey derivation deterministic, subkeys distinct; derivation labels / IDs frozen (golden, cross-checked with independent Python HKDF/HMAC/Ed25519) — `TestDerive`, `TestGolden` (crypt) — **pass**
 
 ## Client state
 - T-50 → S-5.1 — second backup of unchanged tree reads zero file bytes — int
