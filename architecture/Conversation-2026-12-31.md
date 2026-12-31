@@ -50,3 +50,7 @@
 - Profiles: zstd encoder concurrency 1 (all workers on one encoder) → fixed; seal under repo lock → background sealer; pack write/hash under lock → async per-pack writer; index lookups moved off lock (commit counter); chunker buffer per file → reused.
 - Host loaded by another session's C++ build (load 6–7.6): wall numbers noisy; CPU-based projection ≈ 170 MiB/s on 4 cores for mixed data; incompressible ≈ 400 MiB/s. Written to architecture/Benchmarks.md.
 - Open decision: zstd level 1 vs 3; file-key double hashing.
+
+## Crosscheck 2026-12-31-02 (end of M2)
+- 107/107 tests, make ci green, coverage 88.6 %, 9 fuzz targets. CI cleanup: nothing.
+- Mismatches M-1..M-6 proposed, waiting for OK.
