@@ -93,7 +93,7 @@ xattrs, changed during read). Both → exit 1.
 
 ## K-1 Client cache (S-5.1, S-5.2)
 - Pebble DB (no new dep), one per repo + client key + chunk mode/group: dir
-  `$XDG_CACHE_HOME/amrta/<repo-id>-<client-id>-<mode>` (root: `/var/cache/amrta/…`),
+  `$XDG_CACHE_HOME/amrta/<repo-id hex>-<first 8 bytes of client-id hex>-<full|shared>` (root: `/var/cache/amrta/…`),
   `--cache-dir`, `--no-cache`. Holds a `CACHEDIR.TAG`.
 - Key: absolute path bytes. Value (CBOR, version byte): dev, ino, size, mtime ns, ctime ns,
   class, file key, chunk refs, holes.
@@ -111,7 +111,7 @@ xattrs, changed during read). Both → exit 1.
   for several runs on one open cache. Hits are checked in batches (≤ 512 files / 8192 IDs)
   by one goroutine; a lost chunk sends the file to the readers. Parent = newest of the last
   20 own snapshots with the same hostname. `--no-cache` disables cache **and** parent (read
-  every file). A cache that cannot be opened is a warning; the backup runs without it.
+  every file); the cache base dir is still excluded from the backup (Crosscheck M-5). A cache that cannot be opened is a warning; the backup runs without it.
 
 ## R-1 Restore metadata (S-9.4)
 Order per entry: create → content → owner (`lchown`, root only) → xattrs → mode → times.
@@ -130,7 +130,10 @@ created with their metadata.
 
 ## R-3 Existing files and dry run (S-9.5)
 `--overwrite` (replace), `--skip-existing`, `--only-changed` (skip when type, size and mtime
-match). Exactly one, default = refuse (M2 behaviour). Replacing removes the old entry first
+match). Exactly one, default = refuse: existing non-dirs are errors, existing dirs are entered
+and their metadata left alone (changed from "refuse dirs too" after Crosscheck-2027-01-01-01 M-4:
+a second partial restore into a target, or any restore to `/`, failed at the first parent).
+Restore into `/` needs `--yes` or "yes" typed on a terminal (S-9.1); a dry run does not. Replacing removes the old entry first
 and never writes through it (other hardlinks to it keep their content); a dir is never
 replaced by a non-dir. `--skip-existing` leaves existing dirs' metadata alone; a skipped link
 head becomes the link target for its members. `--dry-run`: walk and print the actions
@@ -138,7 +141,7 @@ head becomes the link target for its members. `--dry-run`: walk and print the ac
 
 ## R-4 Parallel restore with grouped fetch (ADR-0006 P-12)
 - Planner (one goroutine) walks trees, creates dirs/links/specials, emits file jobs in
-  batches (≤ 64 MiB chunk data or ≤ 1024 files).
+  batches (≤ 64 MiB chunk data or ≤ 512 files: every file of a batch is open until written).
 - Per batch: unique chunk IDs → `Source.GetBatch(ids, fn)` delivers blobs **in storage
   order** (repo: sorted by pack, offset; one open per pack; M4 server: ranged reads). A chunk
   used several times in a batch is fetched and decrypted once.

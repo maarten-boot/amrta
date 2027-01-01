@@ -87,7 +87,7 @@ type Existing uint8
 
 // Existing policies (S-9.5).
 const (
-	Refuse    Existing = iota // report an error (default)
+	Refuse    Existing = iota // report an error for existing non-dirs; enter existing dirs unchanged (default)
 	Overwrite                 // replace (a dir is never replaced by a non-dir)
 	Skip                      // keep what is there
 	Changed                   // replace unless type, size and mtime match

@@ -44,7 +44,7 @@ bin/amrta find '*.pdf' -s latest    # search snapshots (all by default)
 bin/amrta diff 2026-12-31 latest    # + added, - removed, M content, m metadata
 bin/amrta restore latest --target /tmp/restore   # absolute paths recreated below target
 bin/amrta restore latest -t /srv/r -i /home/me/docs -e '*.iso' -n   # partial, dry run
-bin/amrta restore latest -t / --only-changed      # or --overwrite / --skip-existing; owners set as root
+bin/amrta restore latest -t / --only-changed      # asks first (--yes to skip); or --overwrite / --skip-existing; owners set as root
 bin/amrta check --read-data         # repository check + decrypt/verify every block
 bin/amrta check --read-data --read-data-subset=5% 2026-12-31   # 5% of chunks, snapshot of that day
 bin/amrta key add-passphrase        # key show | key recover --recovery-key-file F

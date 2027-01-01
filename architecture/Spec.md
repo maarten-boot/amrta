@@ -27,16 +27,16 @@ Terms:
 - S-0.7 Every frozen on-disk/wire encoding (golden) listed in `architecture/Formats.md` with the test that pins it; changing one needs a new format version.
 
 ## S-1 Tree walk and metadata (client)
-- S-1.1 Walk from configurable start points (default `/`).
+- S-1.1 Walk from configurable start points: required on the CLI; the default `/` comes with the TOML config (S-11.3, M7).
 - S-1.2 Always skip `/proc`, `/sys`, `/dev`, `/run`, `/tmp` when reached (kept as empty dirs); configurable extra excludes: gitignore-subset patterns, per-dir `.amrtaignore`, `CACHEDIR.TAG` (ADR-0007 W-1, W-2). The repository and client cache are never backed up. An explicit start point is never excluded.
-- S-1.3 Stay on one filesystem per start point by default (`--one-file-system`); opt-in to cross.
-- S-1.4 Record per entry: type, path, mode, uid/gid (+ names), size, mtime/ctime (ns); atime only when enabled (off by default: reading changes it, which would defeat tree dedup; ADR-0006 P-15). inode/dev/ctime for change detection kept in the client cache only (S-5.1), not in snapshots; hardlinks recorded via link IDs (S-1.6).
+- S-1.3 Stay on one filesystem per start point by default (the mount point is kept as an empty dir); opt-in to cross with `-x/--cross-file-systems`.
+- S-1.4 Record per entry: type, path, mode, uid/gid (+ names), size, mtime/ctime (ns); atime only when enabled (off by default: reading changes it, which would defeat tree dedup; ADR-0006 P-15). inode/dev for change detection kept in the client cache only (S-5.1), not in snapshots (ctime is in both: the parent-snapshot fallback, S-5.2, compares size, mtime and ctime); hardlinks recorded via link IDs (S-1.6).
 - S-1.5 Record xattrs (incl. `security.selinux`, `security.capability`) and POSIX ACLs.
 - S-1.6 Hardlinks: content stored once, restored as links.
 - S-1.7 Symlinks stored as target, not followed.
 - S-1.8 Sparse files: holes recorded, not stored as data; restored sparse.
 - S-1.9 Device nodes, FIFOs, sockets: metadata only (sockets skipped on restore).
-- S-1.10 Files changing during read detected (size/mtime before vs after); retried N times, then recorded with warning.
+- S-1.10 Files changing during read detected (size, mtime, ctime by fstat before vs after); retried N times (`--retries`, default 3), then recorded with warning.
 - S-1.11 Unreadable entries logged, backup continues; exit code reports partial.
 
 ## S-2 Chunking and identity
@@ -102,11 +102,11 @@ Terms:
 - S-8.5 Server-side snapshots trees are encrypted → client uploads list of referenced block IDs per snapshot for GC marking.
 
 ## S-9 Restore
-- S-9.1 Full snapshot restore to target dir (or `/` with confirmation).
+- S-9.1 Full snapshot restore to target dir (or `/` with confirmation: `--yes`, or typing "yes" on a terminal; not needed for a dry run).
 - S-9.2 Partial restore: files/dirs by path/glob.
 - S-9.3 Pick snapshot by id (hex prefix ≥ 4 digits), date (`YYYY-MM-DD[THH:MM[:SS]]`, local time: newest snapshot at or before; a date alone = end of that day), or "latest".
 - S-9.4 Restore metadata: owner (when root), mode, times, xattrs, ACLs, hardlinks, sparse.
-- S-9.5 Options: overwrite / skip existing / restore only changed; dry-run.
+- S-9.5 Options: overwrite / skip existing / restore only changed; dry-run. Default: existing non-dirs are refused, existing dirs entered with their metadata unchanged.
 - S-9.6 `ls` / `find` / `diff` between snapshots without restoring.
 
 ## S-10 Integrity and verification

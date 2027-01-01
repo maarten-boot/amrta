@@ -47,6 +47,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dependencies: `github.com/alecthomas/kong` v1.17.0 (MIT), `golang.org/x/term` v0.49.0 (BSD-3).
 
 ### Changed
+- Restore default policy: existing directories are entered (metadata unchanged); only existing non-directories are refused.
+- Restore into `/` asks for confirmation (`--yes` to skip).
+- Backup never includes the client cache dir, also with `--no-cache` (was backed up then).
 - `restore.Options.Overwrite` replaced by `Existing` (refuse/overwrite/skip/changed); restore entry errors name the snapshot path; restore warnings give exit 1.
 - CI fuzz job on push/PR: 10 s per target (was 30 s).
 - Tests write temp dirs under `./tmp` (`TMPDIR` set by the Makefile).

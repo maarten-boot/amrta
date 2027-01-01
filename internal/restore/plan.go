@@ -318,14 +318,10 @@ func (r *runner) mkdir(p string, e *format.Entry, sp string) (keep bool, err err
 	case err != nil:
 		return false, err
 	case fi.IsDir():
-		switch r.o.Existing {
-		case Refuse:
-			return false, fmt.Errorf("%s exists", p)
-		case Skip:
-			return true, nil
-		default:
-			return false, nil // merge into it
-		}
+		// Existing dirs are entered under every policy (a partial restore
+		// into a used target, a restore to /); refuse and skip leave their
+		// metadata alone, overwrite and changed restore it.
+		return r.o.Existing == Refuse || r.o.Existing == Skip, nil
 	case r.o.Existing == Overwrite: // a non-dir where the dir goes
 		r.act(OpOverwrite, sp, e)
 		if !r.write {

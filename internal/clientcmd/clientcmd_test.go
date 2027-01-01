@@ -377,7 +377,8 @@ func TestRestoreFlags(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dst, e.src, "a.txt")); !os.IsNotExist(err) {
 		t.Error("excluded file restored")
 	}
-	e.run(exitcode.Error, "restore", "latest", "-t", dst) // exists: refuse
+	e.run(exitcode.OK, "restore", "latest", "-t", dst)    // only dirs existed: entered, files added
+	e.run(exitcode.Error, "restore", "latest", "-t", dst) // files exist now: refuse
 	out, _ = e.run(exitcode.OK, "restore", "latest", "-t", dst, "--skip-existing")
 	if !strings.Contains(out, "skipped") {
 		t.Errorf("skip: %s", out)
@@ -430,4 +431,46 @@ func (e *env) snapshotIDs() string {
 		ids = append(ids, s.ID)
 	}
 	return strings.Join(ids, " ")
+}
+
+// T-178 → S-9.1: restore into / asks first: --yes, or "yes" on a terminal;
+// without a terminal it is a usage error; a dry run needs no confirmation.
+func TestRestoreRootConfirm(t *testing.T) {
+	e := newEnv(t)
+	e.run(exitcode.OK, "init")
+	e.run(exitcode.OK, "backup", e.src)
+	_, errOut := e.run(exitcode.Usage, "restore", "latest", "-t", "/")
+	if !strings.Contains(errOut, "--yes") {
+		t.Errorf("stderr: %s", errOut)
+	}
+	e.run(exitcode.OK, "restore", "latest", "-t", "/", "-n", "--skip-existing")
+	var out, errb bytes.Buffer
+	g := &Globals{out: &out, errOut: &errb}
+	if err := askYes(g, strings.NewReader("yes\n")); err != nil {
+		t.Errorf("yes refused: %v", err)
+	}
+	if err := askYes(g, strings.NewReader("y\n")); err == nil {
+		t.Error("'y' accepted")
+	}
+	if !strings.Contains(errb.String(), "Type yes") {
+		t.Errorf("prompt: %q", errb.String())
+	}
+	if err := confirmRoot(g, e.dir, false, false); err != nil {
+		t.Errorf("non-root target asked: %v", err)
+	}
+}
+
+// T-164 (M-5): the cache base dir is never backed up, also with --no-cache.
+func TestCacheDirNeverBackedUp(t *testing.T) {
+	e := newEnv(t)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(e.src, ".cache"))
+	e.run(exitcode.OK, "init")
+	e.run(exitcode.OK, "backup", e.src) // creates the cache below src
+	for _, args := range [][]string{{"backup", e.src}, {"backup", "--no-cache", e.src}} {
+		e.run(exitcode.OK, args...)
+		out, _ := e.run(exitcode.OK, "find", "-s", "latest", filepath.Join(e.src, ".cache", "amrta"))
+		if out != "" {
+			t.Errorf("%v: cache dir backed up:\n%s", args, out)
+		}
+	}
 }

@@ -101,7 +101,7 @@ Steps: M3a walker rules · M3b metadata · M3c change-during-read · M3d client 
 - [x] M3f parallel restore: `restore.BatchSource` / `Repo.GetBatch` (pack, offset order; one open per pack), batches ≤ 64 MiB / 512 files, each block fetched and decrypted once per batch, GOMAXPROCS workers, `WriteAt`, reorder-buffer file key, dir metadata by completion counters; Verify on the same path. Restore ≈ 2× faster (Benchmarks.md) (R-4, T-173, T-174).
 - [x] M3g `internal/browse` (Find pruned by pattern, Diff skipping equal subtree IDs); CLI `find [-s SNAP]... PATTERN...`, `diff A B`, `--json` (R-5, T-175–T-177).
 - [x] M3 crosscheck: Crosscheck-2027-01-01-01 — 148 pass, 2 skip (xattr, pass on CI), 0 fail.
-- [ ] Crosscheck fixes awaiting user OK: M-1 S-1.1 text · M-2 S-1.3 text · M-3 restore to `/` needs `--yes` · M-4 default policy enters existing dirs · M-5 `--no-cache` still skips cache dir (bug) · M-6 S-1.4/S-1.10 text · M-7 ADR-0007 R-4/K-1 text · Example for `match`.
+- [x] Crosscheck fixes (user OK 2027-01-01): M-1 S-1.1 text · M-2 S-1.3 text · M-3 restore to `/` needs `--yes` (T-178) · M-4 default policy enters existing dirs (T-167) · M-5 cache dir always skipped (T-164) · M-6 S-1.4/S-1.10 text · M-7 ADR-0007 R-4/K-1 text · `match` examples (T-127).
 - [ ] Suggestions I-1 root CI job · I-2 verbose CI tests · I-3 batch per-chunk Missing (before M4) · I-4 prune old cache generations · I-5 restore error text · I-6 README note on excludes · I-7 1 M-file benchmark.
 Original scope:
 - Walker, excludes, one-file-system (S-1.1–S-1.3).

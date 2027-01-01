@@ -127,6 +127,13 @@ func TestRestorePartial(t *testing.T) {
 	if fi, err := os.Stat(filepath.Join(d, "a")); err != nil || fi.Mode().Perm() != 0o755 {
 		t.Errorf("ancestor dir a: %v %v", fi, err)
 	}
+	// A second partial restore into the same target enters the existing
+	// dirs under the default policy (crosscheck 2027-01-01-01 M-4).
+	_, err := restore.Restore(context.Background(), r, snap, dst, restore.Options{Keys: keys, Include: pats(t, filepath.Join(src, "a/tiny"))})
+	must(t, err)
+	if _, err := os.Lstat(filepath.Join(d, "a/tiny")); err != nil {
+		t.Errorf("second partial restore: %v", err)
+	}
 }
 
 // T-167 → S-9.5: existing entries: refuse, skip, only changed, overwrite;
@@ -147,8 +154,8 @@ func TestRestoreExisting(t *testing.T) {
 		must(t, err)
 		return res
 	}
-	if res := run(restore.Refuse); len(res.Errors) == 0 {
-		t.Error("refuse: no errors")
+	if res := run(restore.Refuse); len(res.Errors) != 2 { // both files; the dirs are entered
+		t.Errorf("refuse: errors %v", res.Errors)
 	}
 	if res := run(restore.Skip); len(res.Errors) != 0 || res.Skipped != 2 {
 		t.Errorf("skip: %+v", res)

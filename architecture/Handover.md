@@ -1,4 +1,4 @@
-# Handover — 2027-01-01 (M3 done, crosscheck 2027-01-01-01 done, fixes await OK)
+# Handover — 2027-01-01 (M3 done, crosscheck 2027-01-01-01 fixes applied)
 
 ## State
 - M3 done, steps M3a–M3g, one commit each (6fbf025 … d3038b7), pushed up to 6b6445d; CI green
@@ -13,17 +13,16 @@
   `--numeric-owner`; new `find`, `diff`.
 
 ## Waiting on user
-- OK on crosscheck fixes (architecture/Crosscheck-2027-01-01-01.md §2): M-1, M-2, M-6, M-7 doc
-  text; M-3 restore to `/` needs `--yes`; M-4 default policy enters existing dirs; M-5 bug:
-  `--no-cache` must still skip the cache dir; plus Example for `match`. Suggestions I-1..I-7.
-- Push the crosscheck docs commit.
+- Push (crosscheck docs + fixes commits).
+- Pick from suggestions I-1..I-7 (Crosscheck-2027-01-01-01 §5, Plan.md); I-3 (batch Missing) before M4.
 - Xattr tests (T-155, T-169) skip locally (`./tmp` fuseblk); they ran on CI (coverage evidence).
 - Still open from M2: S-20.4 idle-host benchmark, GitHub settings, O-2/O-3/O-4.
 - Root-only paths (chown, mknod, `trusted.*`) tested only with faked euid; decide: CI container
   job as root, or keep fake-root tests.
 
 ## Next
-- Apply approved fixes (tests first: T-164 extend, T-167 update, new T-178), re-run `make ci`.
+- Crosscheck fixes done (M-1..M-7, match examples). Restore default now enters existing dirs;
+  restore into `/` asks (`--yes`).
 - Then M4 (server) needs O-2, O-3 answered; batch the per-chunk Missing first (I-3).
 - Confirm incremental S-20.4 with a real 1 M-file tree (20 k files: 1.5 s → ≈ 75 s extrapolated).
 

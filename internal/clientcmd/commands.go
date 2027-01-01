@@ -3,10 +3,12 @@
 package clientcmd
 
 import (
+	"bufio"
 	"context"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/signal"
@@ -15,6 +17,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"golang.org/x/term"
 
 	"github.com/maarten-boot/amrta/internal/backup"
 	"github.com/maarten-boot/amrta/internal/crypt"
@@ -264,13 +268,16 @@ func (c BackupCmd) Run(g *Globals) error {
 	if c.Shared {
 		o.Mode = crypt.Shared
 	}
+	// The cache base dir is never backed up, with or without --no-cache
+	// (ADR-0007 W-1; crosscheck 2027-01-01-01 M-5).
+	if dir, err := cacheDir(c.CacheDir, r, k, o.Mode); err == nil {
+		o.SkipPaths = append(o.SkipPaths, realPaths(filepath.Dir(dir))...)
+	}
 	if !c.NoCache {
-		cc, dir := g.openCache(c.CacheDir, r, k, o.Mode)
-		if cc != nil {
+		if cc, _ := g.openCache(c.CacheDir, r, k, o.Mode); cc != nil {
 			defer func() { _ = cc.Close() }()
 			o.Cache = cc
 		}
-		o.SkipPaths = append(o.SkipPaths, realPaths(filepath.Dir(dir))...)
 		host := o.Hostname
 		if host == "" {
 			host, _ = os.Hostname()
@@ -562,6 +569,37 @@ type RestoreCmd struct {
 	Exclude      []string `short:"e" placeholder:"PATTERN" help:"Leave out paths matching PATTERN. Repeatable."`
 	DryRun       bool     `short:"n" help:"Show what would be done; write nothing."`
 	NumericOwner bool     `help:"Set owners by recorded uid/gid only (default: recorded name if it exists here). Owners are set only as root."`
+	Yes          bool     `short:"y" help:"Do not ask before restoring into / (S-9.1)."`
+}
+
+// confirmRoot asks before a restore into / (S-9.1): --yes, or "yes" typed
+// on a terminal. Without a terminal and without --yes it is a usage error.
+func confirmRoot(g *Globals, target string, yes, dryRun bool) error {
+	abs, err := filepath.Abs(target)
+	if err != nil {
+		return err
+	}
+	if r, err := filepath.EvalSymlinks(abs); err == nil {
+		abs = r
+	}
+	if abs != "/" || yes || dryRun {
+		return nil
+	}
+	f, ok := g.stdin.(*os.File)
+	if !ok || !term.IsTerminal(int(f.Fd())) { //nolint:gosec // fd fits int
+		return usage("restore into / needs --yes (stdin is not a terminal)")
+	}
+	return askYes(g, f)
+}
+
+// askYes prompts on stderr and accepts only the word "yes".
+func askYes(g *Globals, in io.Reader) error {
+	g.warnf("Restore into / and change the running system? Type yes: ")
+	line, _ := bufio.NewReader(in).ReadString('\n')
+	if strings.TrimSpace(line) != "yes" {
+		return usage("restore into / not confirmed")
+	}
+	return nil
 }
 
 func (c RestoreCmd) options(k *crypt.Keys) (restore.Options, error) {
@@ -600,6 +638,9 @@ func (c RestoreCmd) Run(g *Globals) error {
 	defer stop()
 	o, err := c.options(k)
 	if err != nil {
+		return err
+	}
+	if err := confirmRoot(g, c.Target, c.Yes, c.DryRun); err != nil {
 		return err
 	}
 	var actions []restore.Action

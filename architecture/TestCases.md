@@ -40,7 +40,7 @@ All pending until code exists.
 - T-139 → S-11.1, S-11.5, S-4.8 — CLI init/key (show, add-passphrase, recover)/backup (full, shared, tags, JSON)/snapshots/ls/restore (overwrite)/check (--read-data, damage) end to end on a temp repo — `TestEndToEnd`, `TestCheckDetectsDamage`, `TestHelpers` (clientcmd) — **pass**
 
 ## Examples and registry
-- T-127 → S-10.4, S-2.1, S-2.5, S-4.5 — `Example*` functions for hash, chunker, classify, compress, crypt, format compile and match their `// Output:` — `ExampleSum`, `ExampleHasher`, `ExampleNew`, `ExampleNewFixed`, `ExampleClassify`, `ExampleCompressor`, `ExampleKeys_SealFull`, `ExampleSealShared`, `ExampleKeyFile`, `ExampleMarshal` — **pass**
+- T-127 → S-10.4, S-2.1, S-2.5, S-4.5, S-1.2 — `Example*` functions for hash, chunker, classify, compress, crypt, format, match compile and match their `// Output:` — `ExampleSum`, `ExampleHasher`, `ExampleNew`, `ExampleNewFixed`, `ExampleClassify`, `ExampleCompressor`, `ExampleKeys_SealFull`, `ExampleSealShared`, `ExampleKeyFile`, `ExampleMarshal`, `ExampleParseAll`, `ExampleReadFrom` — **pass**
 - T-128 → S-0.7 — every golden in `architecture/Formats.md` names an existing test; nightly fuzz job runs 5 min per target — `scripts/check-formats.sh`, CI job `fuzz-nightly` — **pass** (registry check); nightly pending first scheduled run
 
 ## Walk / metadata
@@ -139,10 +139,10 @@ All pending until code exists.
 - T-161 → S-5.1 — unchanged files not read, same trees; changed file read; deleted file pruned; racy-mtime files never cached — `TestCacheSkipsUnchanged`, `TestCacheRacyMtime` (backup) — **pass**
 - T-162 → S-5.1, S-5.3 — cache hit with a lost chunk is read again — `TestCacheChunkGone` (backup) — **pass**
 - T-163 → S-5.2 — parent snapshot supplies unchanged files without cache; other chunk mode or bad parent → read — `TestParentFallback` (backup) — **pass**
-- T-164 → S-5.1, S-5.2 — CLI: cache used, parent with empty cache, `--no-cache`, unusable cache dir = warning — `TestBackupCache` (clientcmd) — **pass**
+- T-164 → S-5.1, S-5.2, S-1.2 — CLI: cache used, parent with empty cache, `--no-cache`, unusable cache dir = warning; cache dir never backed up (also with `--no-cache`) — `TestBackupCache`, `TestCacheDirNeverBackedUp` (clientcmd) — **pass**
 - T-165 → S-1.6, S-9.4 — hardlinks restored as links (same inode); symlink mtime — `TestRestoreHardlinks` (backup) — **pass**
 - T-166 → S-9.2 — partial restore: include/exclude by snapshot path, ancestor dirs with metadata, member without head gets content — `TestRestorePartial` (backup) — **pass**
-- T-167 → S-9.5 — existing: refuse, skip, only-changed, overwrite; no write-through to hardlinks; dir never replaced by file — `TestRestoreExisting` (backup) — **pass**
+- T-167 → S-9.5 — existing: refuse (non-dirs only; dirs entered, also by a 2nd partial restore), skip, only-changed, overwrite; no write-through to hardlinks; dir never replaced by file — `TestRestoreExisting`, `TestRestorePartial`, `TestRestoreFlags` (backup, clientcmd) — **pass**
 - T-168 → S-9.5 — dry run: actions listed, target not created, no chunk fetched — `TestRestoreDryRun` (backup) — **pass**
 - T-169 → S-1.5, S-9.4 — xattrs restored on files and dirs — `TestRestoreXattrs` (backup; skips without user xattrs) — skip on fuseblk
 - T-170 → S-1.8 — sparse file restored sparse, same content — `TestRestoreSparse` (backup) — **pass**
@@ -153,6 +153,7 @@ All pending until code exists.
 - T-175 → S-9.6 — find: pattern match, pruned walk, fn error, bad root — `TestFind` (browse) — **pass**
 - T-176 → S-9.6 — diff: added/removed (with subtree), content, metadata, type change; equal subtree not loaded; self-diff empty — `TestDiff` (browse) — **pass**
 - T-177 → S-9.6 — CLI `find` (all snapshots, `-s`, `--json`), `diff` (text summary, `--json`), errors — `TestFindDiff` (clientcmd) — **pass**
+- T-178 → S-9.1 — restore into `/`: usage error without `--yes` and without a terminal; dry run allowed; prompt accepts only "yes" — `TestRestoreRootConfirm` (clientcmd) — **pass**
 - T-111 → S-20.6 — client RSS < 512 MiB for 10 M files — bench
 - T-113 → S-20.10 — go-licenses: no GPL/AGPL/unknown deps; SPDX header in every .go file — `make licenses`, `scripts/check-spdx.sh` — **pass** (local)
 - T-115 → S-20.8 — core (`internal/...`) coverage ≥ 85 % — `scripts/check-coverage.sh`, CI — **pass**
