@@ -55,6 +55,7 @@ Exit codes: 0 ok, 1 partial (some entries skipped), 2 error, 3 usage.
 One process at a time per repository.
 Unchanged files are not read again: a client cache (`~/.cache/amrta`, root `/var/cache/amrta`, `--cache-dir`) and, without it, the previous snapshot of this host; `--no-cache` reads everything.
 Exclude patterns follow a gitignore subset (`*.o` any depth, `/a/b` anchored, `dir/` dirs only, `**`); a `.amrtaignore` file in a directory applies below it. `/proc /sys /dev /run /tmp` are skipped when reached.
+`-e` / `--exclude-file` apply to that run only: repeat them every time, or put lasting patterns in `.amrtaignore` files (a config file comes in M7). Without them, files excluded before are backed up again.
 
 ## Security
 
