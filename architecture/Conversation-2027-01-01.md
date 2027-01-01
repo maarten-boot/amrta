@@ -22,3 +22,4 @@
 - Crosscheck fixes applied (user OK): M-1..M-7 + match examples; T-164/T-167 extended, T-178 new. make ci green, 87.3 %.
 - I-3 done: backup workers batch the dedup Missing check (≤256/batch, known IDs skipped), T-179. Local bench unchanged.
 - I-4 done: cache prune also drops entries outside roots unseen for 30 runs (KeepRuns), T-180; scan ≈1.1 s/1M entries.
+- I-5 done: restore exists-errors name snapshot path only (restore.ErrExists), CLI prints one flag hint; T-167 extended.

@@ -47,6 +47,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dependencies: `github.com/alecthomas/kong` v1.17.0 (MIT), `golang.org/x/term` v0.49.0 (BSD-3).
 
 ### Changed
+- Restore "exists" errors name the snapshot path only (`<path>: exists in target`, `restore.ErrExists`); the CLI adds one hint with the existing-entry flags.
 - Client cache drops entries outside the backed-up paths after 30 runs without them, and undecodable entries at once.
 - Backup workers check chunk IDs with one `Missing` call per batch (up to 256 chunks) instead of one per chunk; IDs seen earlier in the run are not asked again.
 - Restore default policy: existing directories are entered (metadata unchanged); only existing non-directories are refused.

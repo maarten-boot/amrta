@@ -377,8 +377,11 @@ func TestRestoreFlags(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dst, e.src, "a.txt")); !os.IsNotExist(err) {
 		t.Error("excluded file restored")
 	}
-	e.run(exitcode.OK, "restore", "latest", "-t", dst)    // only dirs existed: entered, files added
-	e.run(exitcode.Error, "restore", "latest", "-t", dst) // files exist now: refuse
+	e.run(exitcode.OK, "restore", "latest", "-t", dst)                 // only dirs existed: entered, files added
+	_, errOut := e.run(exitcode.Error, "restore", "latest", "-t", dst) // files exist now: refuse
+	if strings.Contains(errOut, dst) || !strings.Contains(errOut, ": exists in target") || strings.Count(errOut, "hint:") != 1 {
+		t.Errorf("refuse stderr:\n%s", errOut)
+	}
 	out, _ = e.run(exitcode.OK, "restore", "latest", "-t", dst, "--skip-existing")
 	if !strings.Contains(out, "skipped") {
 		t.Errorf("skip: %s", out)

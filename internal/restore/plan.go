@@ -332,7 +332,7 @@ func (r *runner) mkdir(p string, e *format.Entry, sp string) (keep bool, err err
 		}
 		return false, os.Mkdir(p, 0o700)
 	default:
-		return false, fmt.Errorf("%s exists and is not a directory", p)
+		return false, fmt.Errorf("%w and is not a directory", ErrExists)
 	}
 }
 
@@ -352,7 +352,7 @@ func (r *runner) prepare(p string, e *format.Entry, sp string, op Op) (skip bool
 	}
 	switch r.o.Existing {
 	case Refuse:
-		return false, fmt.Errorf("%s exists", p)
+		return false, ErrExists
 	case Skip:
 		r.res.Skipped++
 		r.act(OpSkip, sp, e)
@@ -365,7 +365,7 @@ func (r *runner) prepare(p string, e *format.Entry, sp string, op Op) (skip bool
 		}
 	}
 	if fi.IsDir() {
-		return false, fmt.Errorf("%s is a directory", p)
+		return false, fmt.Errorf("%w as a directory", ErrExists)
 	}
 	if op == OpCreate {
 		op = OpOverwrite

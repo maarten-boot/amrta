@@ -142,7 +142,7 @@ All pending until code exists.
 - T-164 → S-5.1, S-5.2, S-1.2 — CLI: cache used, parent with empty cache, `--no-cache`, unusable cache dir = warning; cache dir never backed up (also with `--no-cache`) — `TestBackupCache`, `TestCacheDirNeverBackedUp` (clientcmd) — **pass**
 - T-165 → S-1.6, S-9.4 — hardlinks restored as links (same inode); symlink mtime — `TestRestoreHardlinks` (backup) — **pass**
 - T-166 → S-9.2 — partial restore: include/exclude by snapshot path, ancestor dirs with metadata, member without head gets content — `TestRestorePartial` (backup) — **pass**
-- T-167 → S-9.5 — existing: refuse (non-dirs only; dirs entered, also by a 2nd partial restore), skip, only-changed, overwrite; no write-through to hardlinks; dir never replaced by file — `TestRestoreExisting`, `TestRestorePartial`, `TestRestoreFlags` (backup, clientcmd) — **pass**
+- T-167 → S-9.5 — existing: refuse (non-dirs only; dirs entered, also by a 2nd partial restore), skip, only-changed, overwrite; no write-through to hardlinks; dir never replaced by file; error names the snapshot path only (`restore.ErrExists`), CLI prints one flag hint — `TestRestoreExisting`, `TestRestorePartial`, `TestRestoreFlags` (backup, clientcmd) — **pass**
 - T-168 → S-9.5 — dry run: actions listed, target not created, no chunk fetched — `TestRestoreDryRun` (backup) — **pass**
 - T-169 → S-1.5, S-9.4 — xattrs restored on files and dirs — `TestRestoreXattrs` (backup; skips without user xattrs) — skip on fuseblk
 - T-170 → S-1.8 — sparse file restored sparse, same content — `TestRestoreSparse` (backup) — **pass**

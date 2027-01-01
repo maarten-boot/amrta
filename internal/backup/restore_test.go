@@ -156,6 +156,12 @@ func TestRestoreExisting(t *testing.T) {
 	}
 	if res := run(restore.Refuse); len(res.Errors) != 2 { // both files; the dirs are entered
 		t.Errorf("refuse: errors %v", res.Errors)
+	} else {
+		for _, e := range res.Errors { // I-5: snapshot path once, no target path
+			if !errors.Is(e.Err, restore.ErrExists) || strings.Contains(e.Error(), dst) || !strings.HasPrefix(e.Error(), src+"/") {
+				t.Errorf("refuse error text %q", e.Error())
+			}
+		}
 	}
 	if res := run(restore.Skip); len(res.Errors) != 0 || res.Skipped != 2 {
 		t.Errorf("skip: %+v", res)
@@ -184,7 +190,8 @@ func TestRestoreExisting(t *testing.T) {
 	// dir is replaced.
 	must(t, os.Remove(filepath.Join(d, "g")))
 	must(t, os.Mkdir(filepath.Join(d, "g"), 0o755))
-	if res := run(restore.Overwrite); len(res.Errors) != 1 {
+	if res := run(restore.Overwrite); len(res.Errors) != 1 || !errors.Is(res.Errors[0].Err, restore.ErrExists) ||
+		res.Errors[0].Error() != filepath.Join(src, "g")+": exists in target as a directory" {
 		t.Errorf("overwrite onto a dir: %v", res.Errors)
 	}
 }

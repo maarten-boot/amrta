@@ -20,6 +20,11 @@ import (
 // ErrIntegrity marks data that does not match its content key (S-4.7).
 var ErrIntegrity = errors.New("restore: integrity check failed")
 
+// ErrExists is an entry error: the target already holds something at the
+// entry's place and the policy keeps it. The entry error names the
+// snapshot path only.
+var ErrExists = errors.New("exists in target")
+
 // Source reads stored blocks: the local repository now, the server in M4.
 type Source interface {
 	Get(id crypt.BlockID) ([]byte, pack.Type, error)

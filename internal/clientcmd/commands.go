@@ -671,8 +671,13 @@ func (c RestoreCmd) Run(g *Globals) error {
 }
 
 func report(g *Globals, verb string, res *restore.Result) error {
+	exists := false
 	for _, e := range res.Errors {
 		g.warnf("error: %v\n", e)
+		exists = exists || errors.Is(e.Err, restore.ErrExists)
+	}
+	if exists {
+		g.warnf("hint: existing entries are kept; use --overwrite, --skip-existing or --only-changed\n")
 	}
 	for _, e := range res.Warnings {
 		g.warnf("warning: %v\n", e)
