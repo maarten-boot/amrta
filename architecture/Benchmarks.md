@@ -2,6 +2,12 @@
 
 Results of performance runs against Spec S-20.4 / S-20.6. Newest first.
 
+## 2027-01-01 — I-3 batched Missing
+
+`BenchmarkBackup`, 3 runs each, loaded host. Old (per-chunk `Missing`): 490, 485, 226 MB/s (the last one
+hit by load). New (batched): 453, 494, 470 MB/s. Same within noise: a local index lookup is cheap. The
+gain is fewer round trips to the M4 server: one per batch instead of one per chunk.
+
 ## 2027-01-01 — M3f parallel restore, M3d incremental (cache)
 
 Same host and dataset (`tmp/bench`, 1.1 GiB, 20 036 files); load average 2.7–3.3 on 6 vCPU.

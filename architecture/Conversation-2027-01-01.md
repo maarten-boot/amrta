@@ -20,3 +20,4 @@
 - M3g done: internal/browse, CLI find/diff. T-175–T-177. make ci green, coverage 87.3 %.
 - Crosscheck 2027-01-01-01 (end of M3): 148 pass / 2 skip / 0 fail; CI green. Mismatches M-1..M-7 (M-3, M-4, M-5 code) await user OK.
 - Crosscheck fixes applied (user OK): M-1..M-7 + match examples; T-164/T-167 extended, T-178 new. make ci green, 87.3 %.
+- I-3 done: backup workers batch the dedup Missing check (≤256/batch, known IDs skipped), T-179. Local bench unchanged.

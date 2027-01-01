@@ -47,6 +47,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dependencies: `github.com/alecthomas/kong` v1.17.0 (MIT), `golang.org/x/term` v0.49.0 (BSD-3).
 
 ### Changed
+- Backup workers check chunk IDs with one `Missing` call per batch (up to 256 chunks) instead of one per chunk; IDs seen earlier in the run are not asked again.
 - Restore default policy: existing directories are entered (metadata unchanged); only existing non-directories are refused.
 - Restore into `/` asks for confirmation (`--yes` to skip).
 - Backup never includes the client cache dir, also with `--no-cache` (was backed up then).

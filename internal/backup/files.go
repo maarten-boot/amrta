@@ -3,10 +3,12 @@
 package backup
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -301,41 +303,116 @@ func openNoATime(path string) (*os.File, error) {
 	return f, err
 }
 
+// workerBatch is the most chunks a worker takes from the queue at once.
+var workerBatch = 256
+
+// worker takes the next chunk plus its fair share of what else is queued,
+// at most workerBatch, so the dedup check costs one Missing call per batch
+// (S-5.3). A short queue gives small batches: no waiting for more.
 func (e *engine) worker() {
 	w := &workerBufs{}
+	batch := make([]*chunkJob, 0, workerBatch)
 	for j := range e.jobs {
+		batch = append(batch[:0], j)
+		limit := min(workerBatch, 1+len(e.jobs)/e.o.Workers)
+	fill:
+		for len(batch) < limit {
+			select {
+			case j, ok := <-e.jobs:
+				if !ok {
+					break fill
+				}
+				batch = append(batch, j)
+			default:
+				break fill
+			}
+		}
 		if e.ctx.Err() == nil {
-			if err := e.processChunk(j, w); err != nil {
+			if j, err := e.processBatch(batch, w); err != nil {
 				e.fail(fmt.Errorf("backup: %s: %w", j.file.path, err))
 			}
 		}
-		n := len(j.data)
-		putBuf(j.data)
-		j.data = nil
-		e.budget.release(int64(n))
-		j.file.done()
+		for _, j := range batch {
+			n := len(j.data)
+			putBuf(j.data)
+			j.data = nil
+			e.budget.release(int64(n))
+			j.file.done()
+		}
 	}
 }
 
-type workerBufs struct{ comp, seal []byte }
+type workerBufs struct {
+	comp, seal []byte
+	ids        []crypt.BlockID
+	need       map[crypt.BlockID]bool
+}
 
-// processChunk hashes, dedups, compresses, seals and stores one chunk
-// (ADR-0006 P-10).
-func (e *engine) processChunk(j *chunkJob, w *workerBufs) error {
-	ck := hash.Sum(j.data)
-	ref := format.ChunkRef{Key: ck, Mode: e.o.Mode}
-	if e.o.Mode == crypt.Full {
-		ref.ID = e.o.Keys.FullID(ck)
-		miss, err := e.store.Missing([]crypt.BlockID{ref.ID})
-		if err != nil {
-			return err
-		}
-		if len(miss) == 0 { // already stored: skip compress and seal
-			j.ref = ref
-			e.addRef(ref.ID)
-			return nil
+// processBatch hashes, dedups, compresses, seals and stores a batch of
+// chunks (ADR-0006 P-10). In full mode the IDs are known before sealing:
+// one Missing call for those not already seen in this run, and chunks
+// already stored skip compress and seal. Shared-mode IDs hash the envelope,
+// so those chunks are sealed and offered one by one; Put dedups. On error
+// it returns the job that failed.
+func (e *engine) processBatch(batch []*chunkJob, w *workerBufs) (*chunkJob, error) {
+	for _, j := range batch {
+		ck := hash.Sum(j.data)
+		j.ref = format.ChunkRef{Key: ck, Mode: e.o.Mode}
+		if e.o.Mode == crypt.Full {
+			j.ref.ID = e.o.Keys.FullID(ck)
 		}
 	}
+	if e.o.Mode == crypt.Full {
+		if err := e.missing(batch, w); err != nil {
+			return batch[0], err
+		}
+	}
+	for _, j := range batch {
+		if e.o.Mode == crypt.Full && !w.need[j.ref.ID] {
+			e.addRef(j.ref.ID) // stored before, or earlier in this batch
+			continue
+		}
+		delete(w.need, j.ref.ID) // a duplicate later in the batch is then known
+		if err := e.storeChunk(j, w); err != nil {
+			return j, err
+		}
+	}
+	return nil, nil
+}
+
+// missing fills w.need with the batch's IDs the store lacks. IDs already
+// referenced in this run are stored (they are added only after Put or a
+// Missing check) and are not asked again.
+func (e *engine) missing(batch []*chunkJob, w *workerBufs) error {
+	w.ids = w.ids[:0]
+	if w.need == nil {
+		w.need = map[crypt.BlockID]bool{}
+	}
+	clear(w.need)
+	e.mu.Lock()
+	for _, j := range batch {
+		if _, ok := e.refs[j.ref.ID]; !ok {
+			w.ids = append(w.ids, j.ref.ID)
+		}
+	}
+	e.mu.Unlock()
+	if len(w.ids) == 0 {
+		return nil
+	}
+	slices.SortFunc(w.ids, func(a, b crypt.BlockID) int { return bytes.Compare(a[:], b[:]) })
+	w.ids = slices.Compact(w.ids)
+	miss, err := e.store.Missing(w.ids)
+	if err != nil {
+		return err
+	}
+	for _, id := range miss {
+		w.need[id] = true
+	}
+	return nil
+}
+
+// storeChunk compresses, seals and stores one chunk whose ref.Key is set.
+func (e *engine) storeChunk(j *chunkJob, w *workerBufs) error {
 	payload, alg := j.data, compress.None
 	if e.comp != nil && j.class != classify.Compressed {
 		w.comp, alg = e.comp.Compress(w.comp[:0], j.data)
@@ -345,12 +422,12 @@ func (e *engine) processChunk(j *chunkJob, w *workerBufs) error {
 	}
 	var env []byte
 	if e.o.Mode == crypt.Full {
-		_, env = e.o.Keys.SealFullTo(w.seal[:0], ck, payload, alg)
+		_, env = e.o.Keys.SealFullTo(w.seal[:0], j.ref.Key, payload, alg)
 	} else {
-		ref.ID, env = crypt.SealSharedTo(w.seal[:0], ck, e.o.GroupSecret, payload, alg)
+		j.ref.ID, env = crypt.SealSharedTo(w.seal[:0], j.ref.Key, e.o.GroupSecret, payload, alg)
 	}
 	w.seal = env
-	added, err := e.store.Put(ref.ID, pack.TypeChunk, env)
+	added, err := e.store.Put(j.ref.ID, pack.TypeChunk, env)
 	if err != nil {
 		return err
 	}
@@ -358,8 +435,7 @@ func (e *engine) processChunk(j *chunkJob, w *workerBufs) error {
 		e.stats.newChunks.Add(1)
 		e.stats.newBytes.Add(uint64(len(env)))
 	}
-	j.ref = ref
-	e.addRef(ref.ID)
+	e.addRef(j.ref.ID)
 	return nil
 }
 

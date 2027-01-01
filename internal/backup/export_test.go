@@ -15,3 +15,10 @@ func SetAfterRead(fn func(path string)) func() {
 	afterRead = fn
 	return func() { afterRead = nil }
 }
+
+// SetWorkerBatch changes the chunk batch limit for a test.
+func SetWorkerBatch(n int) func() {
+	old := workerBatch
+	workerBatch = n
+	return func() { workerBatch = old }
+}

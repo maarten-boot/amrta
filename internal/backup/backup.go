@@ -145,7 +145,7 @@ func Run(ctx context.Context, store Store, o Options) (*Result, error) {
 	e.startNs = start.UnixNano()
 	e.files = make(chan *fileTask, 256)
 	e.hits = make(chan *hitTask, 1024)
-	e.jobs = make(chan *chunkJob, 4*o.Workers)
+	e.jobs = make(chan *chunkJob, 1024) // deep enough for Missing batches; bytes bounded by budget
 	e.budget = newBudget(o.MaxInFlight)
 
 	var readers, workers, hitter sync.WaitGroup
