@@ -60,6 +60,10 @@ type Options struct {
 	ExcludeCaches bool      // skip the contents of dirs with a valid CACHEDIR.TAG
 	CrossFS       bool      // descend into other file systems below a start point
 	SkipPaths     []string  // absolute paths left out entirely (repository, cache)
+
+	// Retries is how often a file that changes while read is read again
+	// (S-1.10); 0 = default 3, negative = never.
+	Retries int
 }
 
 // EntryError is one entry that could not be backed up (S-1.11).
@@ -171,6 +175,12 @@ func (o *Options) defaults() error {
 	}
 	if o.MaxInFlight <= 0 {
 		o.MaxInFlight = 256 << 20
+	}
+	switch {
+	case o.Retries == 0:
+		o.Retries = 3
+	case o.Retries < 0:
+		o.Retries = 0
 	}
 	if o.Now == nil {
 		o.Now = time.Now

@@ -9,3 +9,9 @@ func SetDefaultSkips(p []string) func() {
 	defaultSkips = p
 	return func() { defaultSkips = old }
 }
+
+// SetAfterRead installs the change-during-read test hook.
+func SetAfterRead(fn func(path string)) func() {
+	afterRead = fn
+	return func() { afterRead = nil }
+}

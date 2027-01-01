@@ -134,6 +134,7 @@ All pending until code exists.
 - T-156 → S-1.4 — owner and group names recorded with uid/gid — `TestOwnerNames` (backup) — **pass**
 - T-157 → S-1.6 — hardlinks: head carries content, members share link ID without content; IDs and unrelated trees stable when a group is added — `TestHardlinks` (backup) — **pass**
 - T-158 → S-1.8 — sparse: holes recorded not read, all-hole file, data regions only — `TestSparse` (backup) — **pass**
+- T-159 → S-1.10, S-1.11 — file changing during read re-read until stable; gives up after `Retries` with warning; negative = one read — `TestChangeDuringReadRetry`, `TestChangeDuringReadGiveUp` (backup) — **pass**
 - T-111 → S-20.6 — client RSS < 512 MiB for 10 M files — bench
 - T-113 → S-20.10 — go-licenses: no GPL/AGPL/unknown deps; SPDX header in every .go file — `make licenses`, `scripts/check-spdx.sh` — **pass** (local)
 - T-115 → S-20.8 — core (`internal/...`) coverage ≥ 85 % — `scripts/check-coverage.sh`, CI — **pass**

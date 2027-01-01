@@ -31,6 +31,9 @@ type fileTask struct {
 	blocks  int64 // 512-byte blocks allocated: fewer than size means holes
 	class   classify.Class
 	holes   []format.Extent
+	mtime   int64 // from fstat of the attempt that was kept
+	ctime   int64
+	changed bool        // still changing after all retries (warning)
 	jobs    []*chunkJob // appended by the reader only
 	key     hash.Key    // whole-file key, set by the reader
 	read    uint64
@@ -52,6 +55,10 @@ func (f *fileTask) done() {
 		return
 	}
 	ent := &f.it.ent
+	if f.changed {
+		e.entryWarning(f.path, errors.New("changed during read; stored as last read"))
+	}
+	ent.MtimeNs, ent.CtimeNs = f.mtime, f.ctime
 	ent.Class, ent.Size, ent.FileKey, ent.Holes = f.class, f.read, f.key, f.holes
 	for _, h := range f.holes {
 		ent.Size += h.Len
@@ -83,19 +90,75 @@ func (e *engine) reader() {
 		f.pending.Store(1)
 		if e.ctx.Err() != nil {
 			f.setErr(e.ctx.Err())
-		} else if err := e.readFile(f, rb); err != nil {
+		} else if err := e.readRetry(f, rb); err != nil {
 			f.setErr(err)
 		}
 		f.done()
 	}
 }
 
-func (e *engine) readFile(f *fileTask, rb *readerBufs) error {
+// readRetry reads f until size, mtime and ctime stay the same during a
+// read, at most 1 + Retries times; then the last read is kept with a warning
+// (S-1.10, ADR-0007 C-1). Chunks of discarded attempts stay stored.
+func (e *engine) readRetry(f *fileTask, rb *readerBufs) error {
+	for attempt := 0; ; attempt++ {
+		f.jobs, f.read, f.holes = nil, 0, nil // jobs in flight still count in pending
+		changed, err := e.readFile(f, rb)
+		if err != nil || !changed {
+			return err
+		}
+		if attempt >= e.o.Retries {
+			f.changed = true
+			return nil
+		}
+	}
+}
+
+// fileState is what must not change while a file is read.
+type fileState struct{ size, mtime, ctime int64 }
+
+func fstate(fd *os.File) (fileState, *unix.Stat_t, error) {
+	var st unix.Stat_t
+	if err := unix.Fstat(int(fd.Fd()), &st); err != nil { //nolint:gosec // fd fits int
+		return fileState{}, nil, err
+	}
+	return fileState{st.Size, st.Mtim.Nano(), st.Ctim.Nano()}, &st, nil
+}
+
+// afterRead is a test hook, called between reading a file and checking it
+// for changes.
+var afterRead func(path string)
+
+// readFile reads and queues f once; changed reports whether the file
+// changed meanwhile.
+func (e *engine) readFile(f *fileTask, rb *readerBufs) (changed bool, err error) {
 	fd, err := openNoATime(f.path)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer func() { _ = fd.Close() }()
+	before, st, err := fstate(fd)
+	if err != nil {
+		return false, err
+	}
+	if st.Mode&unix.S_IFMT != unix.S_IFREG {
+		return false, errors.New("no longer a regular file")
+	}
+	f.size, f.blocks, f.mtime, f.ctime = before.size, st.Blocks, before.mtime, before.ctime
+	if err := e.readData(f, rb, fd); err != nil {
+		return false, err
+	}
+	if afterRead != nil {
+		afterRead(f.path)
+	}
+	after, _, err := fstate(fd)
+	if err != nil {
+		return false, err
+	}
+	return after != before || (f.holes == nil && f.read != uint64(before.size)), nil //nolint:gosec // size ≥ 0
+}
+
+func (e *engine) readData(f *fileTask, rb *readerBufs, fd *os.File) error {
 	regions, err := e.dataRegions(f, fd)
 	if err != nil {
 		return err

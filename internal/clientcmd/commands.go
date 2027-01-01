@@ -211,6 +211,7 @@ type BackupCmd struct {
 	IgnoreFileName string   `default:".amrtaignore" help:"Per-directory exclude file name; empty to disable."`
 	ExcludeCaches  bool     `help:"Skip the contents of directories holding a valid CACHEDIR.TAG."`
 	CrossFS        bool     `name:"cross-file-systems" short:"x" help:"Descend into other file systems below a start point (default: stay on one)."`
+	Retries        int      `default:"3" help:"Re-read a file that changes while read up to N times, then store the last read with a warning."`
 }
 
 // walkerRules compiles the exclude options (ADR-0007 W-2).
@@ -256,7 +257,7 @@ func (c BackupCmd) Run(g *Globals) error {
 		Keys: k, Config: r.Config(), Paths: c.Paths, Tags: c.Tag, Hostname: c.Hostname,
 		Program: version.Version, Atime: c.Atime,
 		Excludes: excludes, IgnoreFile: c.IgnoreFileName, ExcludeCaches: c.ExcludeCaches, CrossFS: c.CrossFS,
-		SkipPaths: realPaths(r.Dir()),
+		Retries: retries(c.Retries), SkipPaths: realPaths(r.Dir()),
 	}
 	if c.Shared {
 		o.Mode = crypt.Shared
@@ -289,6 +290,14 @@ func (c BackupCmd) Run(g *Globals) error {
 		return partial(fmt.Errorf("%d entries skipped, %d warnings", len(res.Errors), len(res.Warnings)))
 	}
 	return nil
+}
+
+// retries maps the CLI value (0 = none) to backup.Options (0 = default).
+func retries(n int) int {
+	if n <= 0 {
+		return -1
+	}
+	return n
 }
 
 // realPaths returns each path made absolute, and also with symlinks

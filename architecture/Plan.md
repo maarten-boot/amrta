@@ -94,7 +94,7 @@ Steps: M3a walker rules · M3b metadata · M3c change-during-read · M3d client 
 - [x] M3a default skips, repo/cache auto-exclude, gitignore-subset excludes, `.amrtaignore`, `--exclude-caches`, one-file-system (W-1..W-3); nested start points override excludes/skips/fs boundary (T-151–T-154).
 - [x] M3b backup side: xattrs + ACLs raw, owner names, hardlinks (link ID from head path), sparse via SEEK_DATA/SEEK_HOLE, `Result.Warnings` (M-1..M-4, T-155–T-158). Restore side (incl. devices M-5) in M3e.
 - [ ] Xattr tests skip on `./tmp` (fuseblk, no xattrs): need a run on an xattr-capable fs (CI ext4, or user OK for another local dir).
-- [ ] M3c change-during-read retries, warnings vs errors (C-1, C-2).
+- [x] M3c change-during-read: re-open + fstat before/after, `--retries` (default 3), warning when still changing; entry mtime/ctime from the kept read (C-1, C-2, T-159).
 - [ ] M3d client cache (Pebble) + parent snapshot fallback, racy-mtime rule (K-1).
 - [ ] M3e restore: owner/xattrs/devices/hardlinks, `--include/--exclude`, `--skip-existing/--only-changed`, `--dry-run` (R-1..R-3).
 - [ ] M3f parallel restore, `Source.GetBatch` in storage order, reorder-buffer file key (R-4, ADR-0006 P-12).
