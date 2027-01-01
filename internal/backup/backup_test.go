@@ -365,7 +365,7 @@ func TestRestoreOverwrite(t *testing.T) {
 	if len(again.Errors) == 0 {
 		t.Fatal("restore over existing files did not refuse")
 	}
-	o.Overwrite = true
+	o.Existing = restore.Overwrite
 	must(t, os.WriteFile(filepath.Join(dst, src, "a", "tiny"), []byte("changed"), 0o644))
 	ow, err := restore.Restore(context.Background(), r, res.Snapshot, dst, o)
 	if err != nil || len(ow.Errors) != 0 {

@@ -41,6 +41,8 @@ bin/amrta backup / -e '*.o' -e '/home/*/.cache/' --exclude-caches   # stays on o
 bin/amrta snapshots                 # this client's snapshots
 bin/amrta ls latest /home/me/docs   # entries below a path
 bin/amrta restore latest --target /tmp/restore   # absolute paths recreated below target
+bin/amrta restore latest -t /srv/r -i /home/me/docs -e '*.iso' -n   # partial, dry run
+bin/amrta restore latest -t / --only-changed      # or --overwrite / --skip-existing; owners set as root
 bin/amrta check --read-data         # repository check + decrypt/verify every block
 bin/amrta check --read-data --read-data-subset=5% 2026-12-31   # 5% of chunks, snapshot of that day
 bin/amrta key add-passphrase        # key show | key recover --recovery-key-file F

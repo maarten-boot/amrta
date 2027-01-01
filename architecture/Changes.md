@@ -29,6 +29,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Backup records xattrs (incl. POSIX ACLs, SELinux labels, capabilities), owner/group names, hardlinks (content once) and sparse-file holes (not read, not stored); warnings (e.g. unreadable xattrs) give exit 1.
 - `amrta backup --retries N` (default 3): files changing during read are read again, then stored with a warning.
 - Client cache (`internal/cache`, Pebble): unchanged files are skipped without reading; previous snapshot of the same host used when the cache is empty; `amrta backup --cache-dir`, `--no-cache`.
+- `amrta restore`: partial restore (`--include`, `--exclude`), `--dry-run`, `--skip-existing`, `--only-changed`, `--numeric-owner`; restores owners (as root, by name then number), xattrs/ACLs, hardlinks, devices (root), sparse files, symlink times; repeated metadata failures grouped into one warning.
 
 - `crypt`: append-style `SealFullTo`, `SealMetaTo`, `SealSharedTo`, `OpenTo`, `OpenSharedTo` (reuse buffers).
 - ADR-0006 (accepted): repository layout, pack format, index keys, crash order, backup pipeline.
@@ -44,6 +45,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dependencies: `github.com/alecthomas/kong` v1.17.0 (MIT), `golang.org/x/term` v0.49.0 (BSD-3).
 
 ### Changed
+- `restore.Options.Overwrite` replaced by `Existing` (refuse/overwrite/skip/changed); restore entry errors name the snapshot path; restore warnings give exit 1.
 - CI fuzz job on push/PR: 10 s per target (was 30 s).
 - Tests write temp dirs under `./tmp` (`TMPDIR` set by the Makefile).
 - Coverage gate counts cross-package coverage (`-coverpkg=./internal/...`).

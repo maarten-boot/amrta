@@ -140,6 +140,14 @@ All pending until code exists.
 - T-162 → S-5.1, S-5.3 — cache hit with a lost chunk is read again — `TestCacheChunkGone` (backup) — **pass**
 - T-163 → S-5.2 — parent snapshot supplies unchanged files without cache; other chunk mode or bad parent → read — `TestParentFallback` (backup) — **pass**
 - T-164 → S-5.1, S-5.2 — CLI: cache used, parent with empty cache, `--no-cache`, unusable cache dir = warning — `TestBackupCache` (clientcmd) — **pass**
+- T-165 → S-1.6, S-9.4 — hardlinks restored as links (same inode); symlink mtime — `TestRestoreHardlinks` (backup) — **pass**
+- T-166 → S-9.2 — partial restore: include/exclude by snapshot path, ancestor dirs with metadata, member without head gets content — `TestRestorePartial` (backup) — **pass**
+- T-167 → S-9.5 — existing: refuse, skip, only-changed, overwrite; no write-through to hardlinks; dir never replaced by file — `TestRestoreExisting` (backup) — **pass**
+- T-168 → S-9.5 — dry run: actions listed, target not created, no chunk fetched — `TestRestoreDryRun` (backup) — **pass**
+- T-169 → S-1.5, S-9.4 — xattrs restored on files and dirs — `TestRestoreXattrs` (backup; skips without user xattrs) — skip on fuseblk
+- T-170 → S-1.8 — sparse file restored sparse, same content — `TestRestoreSparse` (backup) — **pass**
+- T-171 → S-9.4 — owner by name / number / `--numeric-owner`; fake root: chown, grouped owner warning, mknod error; devices without root = warning — `TestOwners`, `TestFakeRootOwnerAndDevices`, `TestFailuresSummary`, `TestSparseAndSpecials` (restore) — **pass**
+- T-172 → S-9.2, S-9.5 — CLI `restore -i/-e/-n`, `--json` dry run, existing flags mutually exclusive, bad pattern exit 3 — `TestRestoreFlags` (clientcmd) — **pass**
 - T-111 → S-20.6 — client RSS < 512 MiB for 10 M files — bench
 - T-113 → S-20.10 — go-licenses: no GPL/AGPL/unknown deps; SPDX header in every .go file — `make licenses`, `scripts/check-spdx.sh` — **pass** (local)
 - T-115 → S-20.8 — core (`internal/...`) coverage ≥ 85 % — `scripts/check-coverage.sh`, CI — **pass**

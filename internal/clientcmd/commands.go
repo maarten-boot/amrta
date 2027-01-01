@@ -554,7 +554,34 @@ func modeString(e format.Entry) string {
 type RestoreCmd struct {
 	Snapshot  string `arg:"" help:"${snapshot_help}"`
 	Target    string `required:"" short:"t" type:"path" help:"Directory to restore into (absolute paths are recreated below it)."`
-	Overwrite bool   `help:"Replace existing files."`
+	Overwrite bool   `xor:"existing" help:"Replace existing entries (a directory is never replaced by a file)."`
+	Skip      bool   `name:"skip-existing" xor:"existing" help:"Keep existing entries as they are."`
+	Changed   bool   `name:"only-changed" xor:"existing" help:"Replace existing entries unless type, size and mtime match."`
+
+	Include      []string `short:"i" placeholder:"PATTERN" help:"Restore only paths matching PATTERN (gitignore subset, snapshot paths; a matching dir selects all below). Repeatable."`
+	Exclude      []string `short:"e" placeholder:"PATTERN" help:"Leave out paths matching PATTERN. Repeatable."`
+	DryRun       bool     `short:"n" help:"Show what would be done; write nothing."`
+	NumericOwner bool     `help:"Set owners by recorded uid/gid only (default: recorded name if it exists here). Owners are set only as root."`
+}
+
+func (c RestoreCmd) options(k *crypt.Keys) (restore.Options, error) {
+	o := restore.Options{Keys: k, DryRun: c.DryRun, NumericOwner: c.NumericOwner}
+	switch {
+	case c.Overwrite:
+		o.Existing = restore.Overwrite
+	case c.Skip:
+		o.Existing = restore.Skip
+	case c.Changed:
+		o.Existing = restore.Changed
+	}
+	var err error
+	if o.Include, err = match.ParseAll(c.Include, "/"); err != nil {
+		return o, usage("%v", err)
+	}
+	if o.Exclude, err = match.ParseAll(c.Exclude, "/"); err != nil {
+		return o, usage("%v", err)
+	}
+	return o, nil
 }
 
 // Run implements restore.
@@ -571,26 +598,65 @@ func (c RestoreCmd) Run(g *Globals) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	res, err := restore.Restore(ctx, r, id, c.Target, restore.Options{Keys: k, Overwrite: c.Overwrite})
+	o, err := c.options(k)
 	if err != nil {
 		return err
 	}
-	return report(g, "restored", res)
+	var actions []restore.Action
+	if c.DryRun {
+		o.OnAction = func(a restore.Action) {
+			if g.JSON {
+				actions = append(actions, a)
+			} else {
+				g.printf("%-9s %s\n", a.Op, a.Path)
+			}
+		}
+	}
+	res, err := restore.Restore(ctx, r, id, c.Target, o)
+	if err != nil {
+		return err
+	}
+	if c.DryRun && g.JSON {
+		if err := g.printJSON(map[string]any{"actions": actions}); err != nil {
+			return err
+		}
+		return exitFor(res)
+	}
+	verb := "restored"
+	if c.DryRun {
+		verb = "would restore"
+	}
+	return report(g, verb, res)
 }
 
 func report(g *Globals, verb string, res *restore.Result) error {
 	for _, e := range res.Errors {
 		g.warnf("error: %v\n", e)
 	}
+	for _, e := range res.Warnings {
+		g.warnf("warning: %v\n", e)
+	}
 	if g.JSON {
-		if err := g.printJSON(map[string]any{"files": res.Files, "dirs": res.Dirs, "bytes": res.Bytes, "skipped": res.Skipped, "errors": len(res.Errors)}); err != nil {
+		if err := g.printJSON(map[string]any{
+			"files": res.Files, "dirs": res.Dirs, "bytes": res.Bytes, "skipped": res.Skipped, "linked": res.Linked,
+			"errors": len(res.Errors), "warnings": len(res.Warnings),
+		}); err != nil {
 			return err
 		}
 	} else {
-		g.printf("%s %d files, %d dirs, %s; %d skipped, %d errors\n", verb, res.Files, res.Dirs, human(res.Bytes), res.Skipped, len(res.Errors))
+		g.printf("%s %d files, %d dirs, %s; %d skipped, %d errors, %d warnings\n",
+			verb, res.Files, res.Dirs, human(res.Bytes), res.Skipped, len(res.Errors), len(res.Warnings))
 	}
+	return exitFor(res)
+}
+
+// exitFor: failed entries are errors (exit 2, S-4.7), warnings partial (1).
+func exitFor(res *restore.Result) error {
 	if len(res.Errors) > 0 {
 		return &exitError{code: exitcode.Error, err: fmt.Errorf("%d entries failed", len(res.Errors))}
+	}
+	if len(res.Warnings) > 0 {
+		return partial(fmt.Errorf("%d warnings", len(res.Warnings)))
 	}
 	return nil
 }

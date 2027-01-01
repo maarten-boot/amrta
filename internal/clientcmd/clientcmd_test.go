@@ -354,3 +354,36 @@ func TestBackupCache(t *testing.T) {
 		t.Errorf("stderr: %s", errOut)
 	}
 }
+
+// T-172 → S-9.2, S-9.5: restore --include/--exclude, --dry-run, existing
+// policies (mutually exclusive).
+func TestRestoreFlags(t *testing.T) {
+	e := newEnv(t)
+	e.run(exitcode.OK, "init")
+	e.run(exitcode.OK, "backup", e.src)
+	dst := filepath.Join(e.dir, "dst")
+	out, _ := e.run(exitcode.OK, "restore", "latest", "-t", dst, "--dry-run", "-i", filepath.Join(e.src, "sub"))
+	if !strings.Contains(out, "create    "+filepath.Join(e.src, "sub", "b.txt")) || strings.Contains(out, "a.txt") || !strings.Contains(out, "would restore") {
+		t.Errorf("dry run:\n%s", out)
+	}
+	if _, err := os.Stat(dst); !os.IsNotExist(err) {
+		t.Error("dry run wrote the target")
+	}
+	out, _ = e.run(exitcode.OK, "--json", "restore", "latest", "-t", dst, "-n")
+	if !strings.Contains(out, `"actions"`) {
+		t.Errorf("json dry run: %s", out)
+	}
+	e.run(exitcode.OK, "restore", "latest", "-t", dst, "-e", "*.txt")
+	if _, err := os.Stat(filepath.Join(dst, e.src, "a.txt")); !os.IsNotExist(err) {
+		t.Error("excluded file restored")
+	}
+	e.run(exitcode.Error, "restore", "latest", "-t", dst) // exists: refuse
+	out, _ = e.run(exitcode.OK, "restore", "latest", "-t", dst, "--skip-existing")
+	if !strings.Contains(out, "skipped") {
+		t.Errorf("skip: %s", out)
+	}
+	e.run(exitcode.OK, "restore", "latest", "-t", dst, "--only-changed")
+	e.run(exitcode.Usage, "restore", "latest", "-t", dst, "--overwrite", "--skip-existing")
+	e.run(exitcode.Usage, "restore", "latest", "-t", dst, "-i", "!x")
+	e.run(exitcode.Usage, "restore", "latest", "-t", dst, "-e", "[")
+}

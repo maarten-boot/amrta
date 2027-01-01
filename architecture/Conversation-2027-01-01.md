@@ -15,3 +15,4 @@
 - M3b (backup side) done: xattrs/ACLs, owner names, hardlinks (link ID = hash of head path, for tree dedup), sparse via SEEK_DATA/HOLE, warnings. T-155–T-158. Xattr test skips locally (./tmp is fuseblk).
 - M3c done: change-during-read retries (--retries, default 3), warning when still changing. T-159.
 - M3d done: client cache (Pebble, gen-based prune), batched hit check, parent fallback, racy-mtime rule, CLI --cache-dir/--no-cache (disables parent too). T-160–T-164. Coverage 87.5 %.
+- M3e done: restore rework (planner/meta/file), partial restore, existing policies, dry-run, owners, xattrs, hardlinks, devices, grouped warnings. T-165–T-172. Coverage 86.7 % (xattr tests skip locally).

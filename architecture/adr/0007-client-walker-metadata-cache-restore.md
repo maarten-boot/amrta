@@ -117,7 +117,11 @@ xattrs, changed during read). Both → exit 1.
 Order per entry: create → content → owner (`lchown`, root only) → xattrs → mode → times.
 Dirs: metadata after children. Owner: by name when the name resolves locally, else numeric;
 `--numeric-owner` uses numbers only. Non-root: no chown, no warning. Xattr set failure
-(`ENOTSUP`, `EPERM` for `security.*`/`trusted.*`): warning.
+(`ENOTSUP`, `EPERM` for `security.*`/`trusted.*`): warning. As built (M3e): owner, xattr
+and device failures are grouped into one warning per kind and cause ("xattr
+security.selinux: operation not permitted (1234 entries, first shown)"), so a non-root
+restore of an SELinux system does not print one line per file. Symlink times set with
+`utimensat(AT_SYMLINK_NOFOLLOW)`. Entry errors name the snapshot path.
 
 ## R-2 Partial restore (S-9.2)
 `restore SNAP --target DIR [--include PAT]... [--exclude PAT]...`, same syntax as W-2,
@@ -126,7 +130,10 @@ created with their metadata.
 
 ## R-3 Existing files and dry run (S-9.5)
 `--overwrite` (replace), `--skip-existing`, `--only-changed` (skip when type, size and mtime
-match). Exactly one, default = refuse (M2 behaviour). `--dry-run`: walk and print the actions
+match). Exactly one, default = refuse (M2 behaviour). Replacing removes the old entry first
+and never writes through it (other hardlinks to it keep their content); a dir is never
+replaced by a non-dir. `--skip-existing` leaves existing dirs' metadata alone; a skipped link
+head becomes the link target for its members. `--dry-run`: walk and print the actions
 (`--json` for scripts), write nothing, fetch no chunk data.
 
 ## R-4 Parallel restore with grouped fetch (ADR-0006 P-12)

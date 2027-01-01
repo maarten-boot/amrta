@@ -97,7 +97,7 @@ Steps: M3a walker rules · M3b metadata · M3c change-during-read · M3d client 
 - [x] M3c change-during-read: re-open + fstat before/after, `--retries` (default 3), warning when still changing; entry mtime/ctime from the kept read (C-1, C-2, T-159).
 - [x] M3d `internal/cache` (Pebble, generations, prune below start points), batched hit check, parent snapshot fallback, racy-mtime rule; CLI `--cache-dir`, `--no-cache` (K-1, T-160–T-164).
 - [ ] Benchmark S-20.4 incremental: 1 M unchanged files < 2 min (cache hit path) → Benchmarks.md.
-- [ ] M3e restore: owner/xattrs/devices/hardlinks, `--include/--exclude`, `--skip-existing/--only-changed`, `--dry-run` (R-1..R-3).
+- [x] M3e restore rework (planner `plan.go`, `meta.go`, `file.go`): owner by name/number (root), xattrs, devices (root), hardlinks (head scan for partial restores), symlink times, `--include/--exclude`, `--overwrite/--skip-existing/--only-changed`, `--dry-run` (+ `--json` actions), `--numeric-owner`, grouped warnings, exit 1 on warnings (R-1..R-3, T-165–T-172).
 - [ ] M3f parallel restore, `Source.GetBatch` in storage order, reorder-buffer file key (R-4, ADR-0006 P-12).
 - [ ] M3g `find`, `diff` (R-5).
 Original scope:

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/maarten-boot/amrta/internal/classify"
@@ -98,6 +99,9 @@ func TestSparseAndSpecials(t *testing.T) {
 	if res.Skipped != 2 || res.Files != 1 {
 		t.Fatalf("result %+v", res)
 	}
+	if os.Geteuid() != 0 && (len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0].Error(), "needs root")) {
+		t.Fatalf("warnings %v", res.Warnings)
+	}
 }
 
 func TestIntegrityErrors(t *testing.T) {
@@ -167,23 +171,13 @@ func TestHelpers(t *testing.T) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "f")
 	_ = os.WriteFile(f, nil, 0o600)
-	if err := mkdirSafe(f, true); err == nil {
-		t.Fatal("mkdir over a file accepted")
+	for s, want := range map[string]Existing{"": Refuse, "refuse": Refuse, "overwrite": Overwrite, "skip": Skip, "changed": Changed} {
+		if got, err := ParseExisting(s); err != nil || got != want {
+			t.Errorf("ParseExisting(%q) = %v, %v", s, got, err)
+		}
 	}
-	if err := mkdirSafe(dir, true); err != nil {
-		t.Fatal(err)
-	}
-	if err := mkdirSafe(dir, false); err == nil {
-		t.Fatal("existing dir accepted without overwrite")
-	}
-	if err := removeNonDir(dir); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(dir); err != nil {
-		t.Fatal("removeNonDir removed a directory")
-	}
-	if err := removeNonDir(f); err != nil {
-		t.Fatal(err)
+	if _, err := ParseExisting("nope"); err == nil {
+		t.Error("bad policy accepted")
 	}
 	if _, err := Restore(context.Background(), mem{}, crypt.BlockID{}, f+"/x", Options{Keys: keys}); err == nil {
 		t.Fatal("target below a file accepted")
