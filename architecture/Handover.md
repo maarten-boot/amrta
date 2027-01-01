@@ -1,8 +1,8 @@
-# Handover — 2027-01-01 (M3 implemented, crosscheck pending)
+# Handover — 2027-01-01 (M3 done, crosscheck 2027-01-01-01 done, fixes await OK)
 
 ## State
-- M3 done locally, steps M3a–M3g, one commit each (6fbf025 … d3038b7), on `main`, **not pushed**
-  (origin is at 77d2f26; e1baccc + 7 M3 commits ahead).
+- M3 done, steps M3a–M3g, one commit each (6fbf025 … d3038b7), pushed up to 6b6445d; CI green
+  (run 53148007467). Crosscheck commit local, not pushed.
 - Design: ADR-0007 (accepted; "as built" notes added per step).
 - `make ci` green, core coverage 87.3 %, race clean, 14 goldens (no format change in M3).
 - New packages: `internal/match` (gitignore-subset patterns), `internal/cache` (Pebble client
@@ -13,16 +13,18 @@
   `--numeric-owner`; new `find`, `diff`.
 
 ## Waiting on user
-- Push (`git push origin main`).
-- M3 crosscheck (CLAUDE.md procedure) before anything else.
-- Xattr tests (T-155, T-169) **skip locally**: `./tmp` is fuseblk without xattr support. Need a run
-  on an xattr-capable fs: GitHub CI (ext4) after push, or user OK to point TMPDIR elsewhere once.
+- OK on crosscheck fixes (architecture/Crosscheck-2027-01-01-01.md §2): M-1, M-2, M-6, M-7 doc
+  text; M-3 restore to `/` needs `--yes`; M-4 default policy enters existing dirs; M-5 bug:
+  `--no-cache` must still skip the cache dir; plus Example for `match`. Suggestions I-1..I-7.
+- Push the crosscheck docs commit.
+- Xattr tests (T-155, T-169) skip locally (`./tmp` fuseblk); they ran on CI (coverage evidence).
 - Still open from M2: S-20.4 idle-host benchmark, GitHub settings, O-2/O-3/O-4.
 - Root-only paths (chown, mknod, `trusted.*`) tested only with faked euid; decide: CI container
   job as root, or keep fake-root tests.
 
 ## Next
-- Crosscheck M3 → fixes → Plan/Handover. Then M4 (server) needs O-2, O-3 answered.
+- Apply approved fixes (tests first: T-164 extend, T-167 update, new T-178), re-run `make ci`.
+- Then M4 (server) needs O-2, O-3 answered; batch the per-chunk Missing first (I-3).
 - Confirm incremental S-20.4 with a real 1 M-file tree (20 k files: 1.5 s → ≈ 75 s extrapolated).
 
 ## Run / test
@@ -41,5 +43,5 @@
 - Pebble locks dir → one process per repo (and per cache dir).
 
 ## Read first
-CLAUDE.md, architecture/Plan.md (M3 section), adr/0007, Spec.md S-1/S-5/S-9, TestCases T-151–T-177,
+CLAUDE.md, architecture/Crosscheck-2027-01-01-01.md, Plan.md (M3 section), adr/0007, Spec.md S-1/S-5/S-9, TestCases T-151–T-177,
 Benchmarks.md (top entry).

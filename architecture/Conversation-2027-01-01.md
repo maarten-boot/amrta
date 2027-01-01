@@ -18,3 +18,4 @@
 - M3e done: restore rework (planner/meta/file), partial restore, existing policies, dry-run, owners, xattrs, hardlinks, devices, grouped warnings. T-165–T-172. Coverage 86.7 % (xattr tests skip locally).
 - M3f done: parallel restore (GetBatch in storage order, workers, reorder-buffer file key, dir counters). Restore 2x faster; incremental 20k files 1.5 s. T-173, T-174. Race clean.
 - M3g done: internal/browse, CLI find/diff. T-175–T-177. make ci green, coverage 87.3 %.
+- Crosscheck 2027-01-01-01 (end of M3): 148 pass / 2 skip / 0 fail; CI green. Mismatches M-1..M-7 (M-3, M-4, M-5 code) await user OK.

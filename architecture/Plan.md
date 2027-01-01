@@ -100,7 +100,9 @@ Steps: M3a walker rules · M3b metadata · M3c change-during-read · M3d client 
 - [x] M3e restore rework (planner `plan.go`, `meta.go`, `file.go`): owner by name/number (root), xattrs, devices (root), hardlinks (head scan for partial restores), symlink times, `--include/--exclude`, `--overwrite/--skip-existing/--only-changed`, `--dry-run` (+ `--json` actions), `--numeric-owner`, grouped warnings, exit 1 on warnings (R-1..R-3, T-165–T-172).
 - [x] M3f parallel restore: `restore.BatchSource` / `Repo.GetBatch` (pack, offset order; one open per pack), batches ≤ 64 MiB / 512 files, each block fetched and decrypted once per batch, GOMAXPROCS workers, `WriteAt`, reorder-buffer file key, dir metadata by completion counters; Verify on the same path. Restore ≈ 2× faster (Benchmarks.md) (R-4, T-173, T-174).
 - [x] M3g `internal/browse` (Find pruned by pattern, Diff skipping equal subtree IDs); CLI `find [-s SNAP]... PATTERN...`, `diff A B`, `--json` (R-5, T-175–T-177).
-- [ ] M3 crosscheck.
+- [x] M3 crosscheck: Crosscheck-2027-01-01-01 — 148 pass, 2 skip (xattr, pass on CI), 0 fail.
+- [ ] Crosscheck fixes awaiting user OK: M-1 S-1.1 text · M-2 S-1.3 text · M-3 restore to `/` needs `--yes` · M-4 default policy enters existing dirs · M-5 `--no-cache` still skips cache dir (bug) · M-6 S-1.4/S-1.10 text · M-7 ADR-0007 R-4/K-1 text · Example for `match`.
+- [ ] Suggestions I-1 root CI job · I-2 verbose CI tests · I-3 batch per-chunk Missing (before M4) · I-4 prune old cache generations · I-5 restore error text · I-6 README note on excludes · I-7 1 M-file benchmark.
 Original scope:
 - Walker, excludes, one-file-system (S-1.1–S-1.3).
 - Full metadata: xattrs, ACLs, hardlinks, sparse, specials (S-1.4–S-1.9).
