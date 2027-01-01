@@ -28,6 +28,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `amrta backup`: `--exclude`, `--exclude-file`, `--ignore-file-name` (default `.amrtaignore`), `--exclude-caches`, `--cross-file-systems`; default skips `/proc /sys /dev /run /tmp`; stays on one file system; the repository is never backed up into itself; nested start points override excludes.
 - Backup records xattrs (incl. POSIX ACLs, SELinux labels, capabilities), owner/group names, hardlinks (content once) and sparse-file holes (not read, not stored); warnings (e.g. unreadable xattrs) give exit 1.
 - `amrta backup --retries N` (default 3): files changing during read are read again, then stored with a warning.
+- Client cache (`internal/cache`, Pebble): unchanged files are skipped without reading; previous snapshot of the same host used when the cache is empty; `amrta backup --cache-dir`, `--no-cache`.
 
 - `crypt`: append-style `SealFullTo`, `SealMetaTo`, `SealSharedTo`, `OpenTo`, `OpenSharedTo` (reuse buffers).
 - ADR-0006 (accepted): repository layout, pack format, index keys, crash order, backup pipeline.

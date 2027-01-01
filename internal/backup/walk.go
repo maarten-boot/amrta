@@ -30,6 +30,9 @@ type dirNode struct {
 	pending atomic.Int64
 	dev     uint64    // file system of the start point below which d lies (W-3)
 	rules   match.Set // .amrtaignore patterns in force for d's children (W-2)
+
+	ptree       *format.Tree // parent snapshot's copy of d (K-1), walker only
+	ptreeLoaded bool
 }
 
 // item is one entry; readers, workers and child dirs write through the
@@ -278,6 +281,7 @@ func (e *engine) walkEntry(d *dirNode, path, name string, start bool) {
 		switch {
 		case e.descend(d, path, st, start):
 			e.walkDir(sub, path)
+			sub.ptree = nil // children are walked: free the parent's copy
 		default: // recorded as an empty dir, except for the way to start points inside
 			if below := e.startsBelow(path); len(below) > 0 {
 				e.walkVirtual(sub, path, below)
@@ -297,14 +301,28 @@ func (e *engine) walkEntry(d *dirNode, path, name string, start bool) {
 		}
 		it := d.add(ent)
 		d.hold()
-		select {
-		case e.files <- &fileTask{dir: d, it: it, path: path, size: st.Size, blocks: st.Blocks}:
-		case <-e.ctx.Done():
-			it.failed = true
-			d.done()
+		if c := e.known(d, path, name, st); c != nil {
+			select {
+			case e.hits <- &hitTask{dir: d, it: it, path: path, st: st, c: *c}:
+			case <-e.ctx.Done():
+				it.failed = true
+				d.done()
+			}
+			return
 		}
+		e.read(d, it, path, st)
 	default:
 		d.add(ent)
+	}
+}
+
+// read queues a file for the readers; d already holds it.
+func (e *engine) read(d *dirNode, it *item, path string, st *syscall.Stat_t) {
+	select {
+	case e.files <- &fileTask{dir: d, it: it, path: path, size: st.Size, blocks: st.Blocks}:
+	case <-e.ctx.Done():
+		it.failed = true
+		d.done()
 	}
 }
 

@@ -135,6 +135,11 @@ All pending until code exists.
 - T-157 → S-1.6 — hardlinks: head carries content, members share link ID without content; IDs and unrelated trees stable when a group is added — `TestHardlinks` (backup) — **pass**
 - T-158 → S-1.8 — sparse: holes recorded not read, all-hole file, data regions only — `TestSparse` (backup) — **pass**
 - T-159 → S-1.10, S-1.11 — file changing during read re-read until stable; gives up after `Retries` with warning; negative = one read — `TestChangeDuringReadRetry`, `TestChangeDuringReadGiveUp` (backup) — **pass**
+- T-160 → S-5.1, S-5.2 — cache: lookup/match, generations, prune only below roots, garbage values, version wipe, CACHEDIR.TAG — `TestCache`, `TestOpenError` (cache) — **pass**
+- T-161 → S-5.1 — unchanged files not read, same trees; changed file read; deleted file pruned; racy-mtime files never cached — `TestCacheSkipsUnchanged`, `TestCacheRacyMtime` (backup) — **pass**
+- T-162 → S-5.1, S-5.3 — cache hit with a lost chunk is read again — `TestCacheChunkGone` (backup) — **pass**
+- T-163 → S-5.2 — parent snapshot supplies unchanged files without cache; other chunk mode or bad parent → read — `TestParentFallback` (backup) — **pass**
+- T-164 → S-5.1, S-5.2 — CLI: cache used, parent with empty cache, `--no-cache`, unusable cache dir = warning — `TestBackupCache` (clientcmd) — **pass**
 - T-111 → S-20.6 — client RSS < 512 MiB for 10 M files — bench
 - T-113 → S-20.10 — go-licenses: no GPL/AGPL/unknown deps; SPDX header in every .go file — `make licenses`, `scripts/check-spdx.sh` — **pass** (local)
 - T-115 → S-20.8 — core (`internal/...`) coverage ≥ 85 % — `scripts/check-coverage.sh`, CI — **pass**

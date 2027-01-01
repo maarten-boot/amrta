@@ -95,7 +95,8 @@ Steps: M3a walker rules · M3b metadata · M3c change-during-read · M3d client 
 - [x] M3b backup side: xattrs + ACLs raw, owner names, hardlinks (link ID from head path), sparse via SEEK_DATA/SEEK_HOLE, `Result.Warnings` (M-1..M-4, T-155–T-158). Restore side (incl. devices M-5) in M3e.
 - [ ] Xattr tests skip on `./tmp` (fuseblk, no xattrs): need a run on an xattr-capable fs (CI ext4, or user OK for another local dir).
 - [x] M3c change-during-read: re-open + fstat before/after, `--retries` (default 3), warning when still changing; entry mtime/ctime from the kept read (C-1, C-2, T-159).
-- [ ] M3d client cache (Pebble) + parent snapshot fallback, racy-mtime rule (K-1).
+- [x] M3d `internal/cache` (Pebble, generations, prune below start points), batched hit check, parent snapshot fallback, racy-mtime rule; CLI `--cache-dir`, `--no-cache` (K-1, T-160–T-164).
+- [ ] Benchmark S-20.4 incremental: 1 M unchanged files < 2 min (cache hit path) → Benchmarks.md.
 - [ ] M3e restore: owner/xattrs/devices/hardlinks, `--include/--exclude`, `--skip-existing/--only-changed`, `--dry-run` (R-1..R-3).
 - [ ] M3f parallel restore, `Source.GetBatch` in storage order, reorder-buffer file key (R-4, ADR-0006 P-12).
 - [ ] M3g `find`, `diff` (R-5).

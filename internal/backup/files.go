@@ -31,7 +31,9 @@ type fileTask struct {
 	blocks  int64 // 512-byte blocks allocated: fewer than size means holes
 	class   classify.Class
 	holes   []format.Extent
-	mtime   int64 // from fstat of the attempt that was kept
+	dev     uint64 // from fstat of the attempt that was kept
+	ino     uint64
+	mtime   int64
 	ctime   int64
 	changed bool        // still changing after all retries (warning)
 	jobs    []*chunkJob // appended by the reader only
@@ -66,6 +68,10 @@ func (f *fileTask) done() {
 	ent.Chunks = make([]format.ChunkRef, len(f.jobs))
 	for i, j := range f.jobs {
 		ent.Chunks[i] = j.ref
+	}
+	if !f.changed {
+		e.cachePut(f.path, f.dev, f.ino, int64(ent.Size), f.mtime, f.ctime, //nolint:gosec // size from fstat
+			&content{class: ent.Class, key: ent.FileKey, chunks: ent.Chunks, holes: ent.Holes})
 	}
 	e.stats.bytes.Add(f.read)
 	f.dir.done()
@@ -145,6 +151,7 @@ func (e *engine) readFile(f *fileTask, rb *readerBufs) (changed bool, err error)
 		return false, errors.New("no longer a regular file")
 	}
 	f.size, f.blocks, f.mtime, f.ctime = before.size, st.Blocks, before.mtime, before.ctime
+	f.dev, f.ino = st.Dev, st.Ino
 	if err := e.readData(f, rb, fd); err != nil {
 		return false, err
 	}

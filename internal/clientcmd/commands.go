@@ -212,6 +212,8 @@ type BackupCmd struct {
 	ExcludeCaches  bool     `help:"Skip the contents of directories holding a valid CACHEDIR.TAG."`
 	CrossFS        bool     `name:"cross-file-systems" short:"x" help:"Descend into other file systems below a start point (default: stay on one)."`
 	Retries        int      `default:"3" help:"Re-read a file that changes while read up to N times, then store the last read with a warning."`
+	CacheDir       string   `env:"AMRTA_CACHE_DIR" help:"Client cache base dir (default: ~/.cache/amrta, root: /var/cache/amrta)." type:"path"`
+	NoCache        bool     `help:"Read every file: use neither the cache nor the previous snapshot."`
 }
 
 // walkerRules compiles the exclude options (ADR-0007 W-2).
@@ -262,6 +264,19 @@ func (c BackupCmd) Run(g *Globals) error {
 	if c.Shared {
 		o.Mode = crypt.Shared
 	}
+	if !c.NoCache {
+		cc, dir := g.openCache(c.CacheDir, r, k, o.Mode)
+		if cc != nil {
+			defer func() { _ = cc.Close() }()
+			o.Cache = cc
+		}
+		o.SkipPaths = append(o.SkipPaths, realPaths(filepath.Dir(dir))...)
+		host := o.Hostname
+		if host == "" {
+			host, _ = os.Hostname()
+		}
+		o.Parent = findParent(r, k, host)
+	}
 	res, err := backup.Run(ctx, r, o)
 	if err != nil {
 		return err
@@ -278,13 +293,14 @@ func (c BackupCmd) Run(g *Globals) error {
 	if g.JSON {
 		if err := g.printJSON(map[string]any{
 			"snapshot": res.Snapshot.String(), "stats": res.Stats, "errors": len(res.Errors), "warnings": len(res.Warnings),
+			"cached": res.Cached,
 		}); err != nil {
 			return err
 		}
 	} else {
 		s := res.Stats
-		g.printf("snapshot %s saved\n%d files, %d dirs, %s read, %d new chunks, %s added, %d errors\n",
-			short(res.Snapshot), s.Files, s.Dirs, human(s.Bytes), s.NewChunks, human(s.NewBytes), s.Errors)
+		g.printf("snapshot %s saved\n%d files (%d unchanged), %d dirs, %s, %d new chunks, %s added, %d errors\n",
+			short(res.Snapshot), s.Files, res.Cached, s.Dirs, human(s.Bytes), s.NewChunks, human(s.NewBytes), s.Errors)
 	}
 	if len(res.Errors)+len(res.Warnings) > 0 {
 		return partial(fmt.Errorf("%d entries skipped, %d warnings", len(res.Errors), len(res.Warnings)))

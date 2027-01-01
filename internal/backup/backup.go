@@ -19,6 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/maarten-boot/amrta/internal/cache"
 	"github.com/maarten-boot/amrta/internal/compress"
 	"github.com/maarten-boot/amrta/internal/crypt"
 	"github.com/maarten-boot/amrta/internal/format"
@@ -61,6 +62,11 @@ type Options struct {
 	CrossFS       bool      // descend into other file systems below a start point
 	SkipPaths     []string  // absolute paths left out entirely (repository, cache)
 
+	// Cache skips reading unchanged files (S-5.1); nil = none. Parent is
+	// consulted when the cache has no entry (S-5.2); nil = none.
+	Cache  *cache.Cache
+	Parent *Parent
+
 	// Retries is how often a file that changes while read is read again
 	// (S-1.10); 0 = default 3, negative = never.
 	Retries int
@@ -81,6 +87,8 @@ type Result struct {
 	Stats    format.Stats
 	Errors   []EntryError // skipped entries; the snapshot is still valid (exit 1)
 	Warnings []EntryError // entries stored with something missing, e.g. xattrs (exit 1)
+	Cached   uint64       // files taken from the cache or parent without reading
+	Pruned   int          // stale cache entries removed
 }
 
 type engine struct {
@@ -91,10 +99,13 @@ type engine struct {
 	comp   *compress.Compressor // nil when the repo disables compression
 
 	files  chan *fileTask
+	hits   chan *hitTask
 	jobs   chan *chunkJob
 	budget *budget
 
-	stats struct{ files, dirs, bytes, newChunks, newBytes, errors atomic.Uint64 }
+	stats       struct{ files, dirs, bytes, newChunks, newBytes, errors, cached atomic.Uint64 }
+	startNs     int64
+	cacheFailed atomic.Bool
 
 	top   []string // start points not inside another (the rest are found by the walk)
 	names *names   // walker only
@@ -131,18 +142,23 @@ func Run(ctx context.Context, store Store, o Options) (*Result, error) {
 			return nil, err
 		}
 	}
+	e.startNs = start.UnixNano()
 	e.files = make(chan *fileTask, 256)
+	e.hits = make(chan *hitTask, 1024)
 	e.jobs = make(chan *chunkJob, 4*o.Workers)
 	e.budget = newBudget(o.MaxInFlight)
 
-	var readers, workers sync.WaitGroup
+	var readers, workers, hitter sync.WaitGroup
 	for range o.Workers {
 		workers.Go(e.worker)
 	}
 	for range o.Readers {
 		readers.Go(e.reader)
 	}
+	hitter.Go(e.hitter)
 	e.walkRoots()
+	close(e.hits)
+	hitter.Wait() // may still send misses to the readers
 	close(e.files)
 	readers.Wait()
 	close(e.jobs)
@@ -292,5 +308,14 @@ func (e *engine) finish(start time.Time) (*Result, error) {
 		return nil, err
 	}
 	res.Snapshot, res.RefList = snapID, rlID
+	res.Cached = e.stats.cached.Load()
+	if e.o.Cache != nil && !e.cacheFailed.Load() {
+		n, err := e.o.Cache.Prune(e.top)
+		if err != nil {
+			e.cacheErr(err)
+		}
+		res.Pruned = n
+	}
+	res.Warnings = e.warns
 	return res, nil
 }

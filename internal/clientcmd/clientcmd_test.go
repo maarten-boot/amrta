@@ -31,6 +31,7 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	d := t.TempDir()
 	e := &env{t: t, dir: d, repo: filepath.Join(d, "repo"), key: filepath.Join(d, "cfg", "key"), pw: filepath.Join(d, "pw"), src: filepath.Join(d, "src")}
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(d, "xdg-cache")) // never the user's real cache
 	write(t, e.pw, "correct horse\n")
 	write(t, filepath.Join(e.src, "a.txt"), "hello")
 	write(t, filepath.Join(e.src, "sub", "b.txt"), strings.Repeat("data ", 10000))
@@ -317,4 +318,39 @@ func TestBackupExcludes(t *testing.T) {
 	bad := filepath.Join(e.dir, "badpats")
 	write(t, bad, "[\n")
 	e.run(exitcode.Usage, "backup", "--exclude-file", bad, e.src)
+}
+
+// T-164 → S-5.1, S-5.2: the CLI uses the client cache (and the previous
+// snapshot without it); --no-cache reads everything.
+func TestBackupCache(t *testing.T) {
+	e := newEnv(t)
+	e.run(exitcode.OK, "init")
+	old := time.Now().Add(-time.Hour)
+	for _, p := range []string{"a.txt", "sub/b.txt"} {
+		_ = os.Chtimes(filepath.Join(e.src, p), old, old)
+	}
+	time.Sleep(1100 * time.Millisecond) // ctime out of the racy window
+	e.run(exitcode.OK, "backup", e.src)
+	out, _ := e.run(exitcode.OK, "backup", e.src)
+	if !strings.Contains(out, "(2 unchanged)") {
+		t.Errorf("cache not used:\n%s", out)
+	}
+	if _, err := os.Stat(filepath.Join(e.dir, "xdg-cache", "amrta")); err != nil {
+		t.Errorf("cache dir: %v", err)
+	}
+	out, _ = e.run(exitcode.OK, "backup", "--cache-dir", filepath.Join(e.dir, "other-cache"), e.src)
+	if !strings.Contains(out, "(2 unchanged)") { // empty cache: parent snapshot
+		t.Errorf("parent not used:\n%s", out)
+	}
+	out, _ = e.run(exitcode.OK, "backup", "--no-cache", e.src)
+	if !strings.Contains(out, "(0 unchanged)") {
+		t.Errorf("--no-cache:\n%s", out)
+	}
+	// Unusable cache dir: warning only.
+	blocker := filepath.Join(e.dir, "blocker")
+	write(t, blocker, "")
+	_, errOut := e.run(exitcode.OK, "backup", "--cache-dir", blocker, e.src)
+	if !strings.Contains(errOut, "no cache") {
+		t.Errorf("stderr: %s", errOut)
+	}
 }

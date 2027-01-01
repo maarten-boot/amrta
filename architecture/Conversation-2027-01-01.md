@@ -14,3 +14,4 @@
 - M3a done: `internal/match` (gitignore subset), walker rules (default skips, excludes, `.amrtaignore`, CACHEDIR.TAG, one-fs, repo auto-skip), CLI flags. Nested start points override excludes/skips/fs boundary and are recorded in the snapshot. T-151–T-154. make ci green, coverage 89.1 %.
 - M3b (backup side) done: xattrs/ACLs, owner names, hardlinks (link ID = hash of head path, for tree dedup), sparse via SEEK_DATA/HOLE, warnings. T-155–T-158. Xattr test skips locally (./tmp is fuseblk).
 - M3c done: change-during-read retries (--retries, default 3), warning when still changing. T-159.
+- M3d done: client cache (Pebble, gen-based prune), batched hit check, parent fallback, racy-mtime rule, CLI --cache-dir/--no-cache (disables parent too). T-160–T-164. Coverage 87.5 %.

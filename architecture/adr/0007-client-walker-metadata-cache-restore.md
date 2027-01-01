@@ -107,6 +107,11 @@ xattrs, changed during read). Both → exit 1.
   this host whose paths cover the start point) and accept size + mtime + ctime equal (no
   inode there). Parent trees loaded lazily, per dir.
 - Cache is local, rebuildable: versioned but not a frozen format (no golden).
+- As built (M3d): the run generation advances on each successful `Prune`, so pruning works
+  for several runs on one open cache. Hits are checked in batches (≤ 512 files / 8192 IDs)
+  by one goroutine; a lost chunk sends the file to the readers. Parent = newest of the last
+  20 own snapshots with the same hostname. `--no-cache` disables cache **and** parent (read
+  every file). A cache that cannot be opened is a warning; the backup runs without it.
 
 ## R-1 Restore metadata (S-9.4)
 Order per entry: create → content → owner (`lchown`, root only) → xattrs → mode → times.
