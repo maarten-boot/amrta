@@ -278,3 +278,43 @@ func TestPickSnapshot(t *testing.T) {
 		}
 	}
 }
+
+// T-154 → S-1.2: backup exclude flags; a repository inside a start point is
+// never backed up (ADR-0007 W-1, W-2).
+func TestBackupExcludes(t *testing.T) {
+	e := newEnv(t)
+	e.repo = filepath.Join(e.src, "repo")
+	e.baseArgs[1] = e.repo
+	e.run(exitcode.OK, "init")
+	write(t, filepath.Join(e.src, "x.log"), "log")
+	write(t, filepath.Join(e.src, "sub", "y.tmp"), "tmp")
+	write(t, filepath.Join(e.src, "sub", ".amrtaignore"), "*.txt\n")
+	pats := filepath.Join(e.dir, "pats")
+	write(t, pats, "# comment\n*.tmp\n")
+	e.run(exitcode.OK, "backup", "--exclude", "*.log", "--exclude-file", pats, e.src)
+	out, _ := e.run(exitcode.OK, "ls", "latest", e.src)
+	for _, want := range []string{"a.txt", "sub"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("ls: %s missing:\n%s", want, out)
+		}
+	}
+	for _, bad := range []string{"x.log", "repo"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("ls: %s not excluded:\n%s", bad, out)
+		}
+	}
+	out, _ = e.run(exitcode.OK, "ls", "latest", filepath.Join(e.src, "sub"))
+	if strings.Contains(out, "y.tmp") || strings.Contains(out, "b.txt") || !strings.Contains(out, ".amrtaignore") {
+		t.Errorf("ls sub:\n%s", out)
+	}
+	// Disable the ignore file: b.txt comes back.
+	e.run(exitcode.OK, "backup", "--ignore-file-name", "", e.src)
+	out, _ = e.run(exitcode.OK, "ls", "latest", filepath.Join(e.src, "sub"))
+	if !strings.Contains(out, "b.txt") {
+		t.Errorf("ls sub without ignore file:\n%s", out)
+	}
+	e.run(exitcode.Usage, "backup", "--exclude", "!neg", e.src)
+	bad := filepath.Join(e.dir, "badpats")
+	write(t, bad, "[\n")
+	e.run(exitcode.Usage, "backup", "--exclude-file", bad, e.src)
+}

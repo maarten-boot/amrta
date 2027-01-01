@@ -37,6 +37,7 @@ export AMRTA_REPO=/srv/backup/repo          # repository directory
 
 bin/amrta init                      # creates repo + key; prints the RECOVERY KEY: keep it offline
 bin/amrta backup /home/me /etc      # full (private) mode; --shared for cross-client dedup
+bin/amrta backup / -e '*.o' -e '/home/*/.cache/' --exclude-caches   # stays on one file system (-x to cross)
 bin/amrta snapshots                 # this client's snapshots
 bin/amrta ls latest /home/me/docs   # entries below a path
 bin/amrta restore latest --target /tmp/restore   # absolute paths recreated below target
@@ -48,6 +49,7 @@ bin/amrta key add-passphrase        # key show | key recover --recovery-key-file
 Snapshots are named by `latest`, a hex prefix (≥ 4 digits) or a local date/time `YYYY-MM-DD[THH:MM[:SS]]` (newest snapshot at or before it). `--json` gives machine-readable output.
 Exit codes: 0 ok, 1 partial (some entries skipped), 2 error, 3 usage.
 One process at a time per repository.
+Exclude patterns follow a gitignore subset (`*.o` any depth, `/a/b` anchored, `dir/` dirs only, `**`); a `.amrtaignore` file in a directory applies below it. `/proc /sys /dev /run /tmp` are skipped when reached.
 
 ## Security
 

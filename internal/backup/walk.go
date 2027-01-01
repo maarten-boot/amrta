@@ -4,6 +4,7 @@ package backup
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/maarten-boot/amrta/internal/crypt"
 	"github.com/maarten-boot/amrta/internal/format"
+	"github.com/maarten-boot/amrta/internal/match"
 )
 
 // dirNode collects the entries of one directory until every child is done,
@@ -26,6 +28,8 @@ type dirNode struct {
 	path    string
 	items   []*item // appended by the walker only; items are stable pointers
 	pending atomic.Int64
+	dev     uint64    // file system of the start point below which d lies (W-3)
+	rules   match.Set // .amrtaignore patterns in force for d's children (W-2)
 }
 
 // item is one entry; readers, workers and child dirs write through the
@@ -37,6 +41,9 @@ type item struct {
 
 func (e *engine) newDir(parent *dirNode, self *item, path string) *dirNode {
 	d := &dirNode{e: e, parent: parent, self: self, path: path}
+	if parent != nil {
+		d.dev, d.rules = parent.dev, parent.rules
+	}
 	d.pending.Store(1)
 	return d
 }
@@ -83,10 +90,11 @@ func (d *dirNode) finish() {
 // point carry their own metadata but only the start points below them.
 func (e *engine) walkRoots() {
 	root := e.newDir(nil, nil, "/")
-	if slices.Contains(e.o.Paths, "/") {
+	if slices.Contains(e.top, "/") {
+		root.dev = rootDev()
 		e.walkDir(root, "/")
 	} else {
-		e.walkVirtual(root, "/", e.o.Paths)
+		e.walkVirtual(root, "/", e.top)
 	}
 	root.done()
 }
@@ -108,7 +116,7 @@ func (e *engine) walkVirtual(d *dirNode, dir string, starts []string) {
 	for _, name := range names {
 		path := filepath.Join(dir, name)
 		if slices.Contains(groups[name], path) {
-			e.walkEntry(d, path, name) // start point: everything below
+			e.walkEntry(d, path, name, true) // start point: everything below
 			continue
 		}
 		ent, _, err := e.entryFor(path, name)
@@ -120,13 +128,44 @@ func (e *engine) walkVirtual(d *dirNode, dir string, starts []string) {
 			e.entryError(path, fmt.Errorf("not a directory (%v)", ent.Type))
 			continue
 		}
-		e.stats.dirs.Add(1)
-		it := d.add(ent)
-		d.hold()
-		sub := e.newDir(d, it, path)
-		e.walkVirtual(sub, path, groups[name])
-		sub.done()
+		e.virtualDir(d, ent, path, groups[name])
 	}
+}
+
+// virtualDir adds directory path with its own metadata but, below it, only
+// the paths leading to start points.
+func (e *engine) virtualDir(d *dirNode, ent format.Entry, path string, starts []string) {
+	e.stats.dirs.Add(1)
+	it := d.add(ent)
+	d.hold()
+	sub := e.newDir(d, it, path)
+	e.walkVirtual(sub, path, starts)
+	sub.done()
+}
+
+// isStart reports whether path is one of the start points.
+func (e *engine) isStart(path string) bool {
+	_, ok := slices.BinarySearch(e.o.Paths, path)
+	return ok
+}
+
+// startsBelow returns the start points strictly inside dir.
+func (e *engine) startsBelow(dir string) []string {
+	var out []string
+	for _, p := range e.o.Paths {
+		if p != dir && within(p, dir) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func rootDev() uint64 {
+	var st syscall.Stat_t
+	if syscall.Stat("/", &st) != nil {
+		return 0
+	}
+	return st.Dev
 }
 
 // walkDir adds every entry of directory dir to d.
@@ -135,16 +174,83 @@ func (e *engine) walkDir(d *dirNode, dir string) {
 	if err != nil {
 		e.entryError(dir, err) // the dir itself is kept, with what was listed
 	}
+	if e.o.ExcludeCaches && hasCacheTag(dir) {
+		ents = slices.DeleteFunc(ents, func(de os.DirEntry) bool { return de.Name() != cacheTagName })
+	}
+	if e.o.IgnoreFile != "" && slices.ContainsFunc(ents, func(de os.DirEntry) bool { return de.Name() == e.o.IgnoreFile }) {
+		e.readIgnoreFile(d, dir)
+	}
 	for _, de := range ents { // sorted by name: bytewise, as trees require
 		if e.ctx.Err() != nil {
 			return
 		}
-		e.walkEntry(d, filepath.Join(dir, de.Name()), de.Name())
+		e.walkEntry(d, filepath.Join(dir, de.Name()), de.Name(), false)
 	}
 }
 
+// readIgnoreFile adds the patterns of dir's ignore file to d's rules. A bad
+// file is reported and ignored; the backup goes on.
+func (e *engine) readIgnoreFile(d *dirNode, dir string) {
+	name := filepath.Join(dir, e.o.IgnoreFile)
+	f, err := openNoATime(name)
+	if err != nil {
+		e.entryError(name, err)
+		return
+	}
+	defer func() { _ = f.Close() }()
+	s, err := match.ReadFrom(io.LimitReader(f, maxIgnoreFile), dir, name)
+	if err != nil {
+		e.entryError(name, err)
+		return
+	}
+	d.rules = append(slices.Clip(d.rules), s...) // never write into the parent's backing array
+}
+
+const maxIgnoreFile = 1 << 20
+
+// excluded reports whether a walked (not start point) entry is left out
+// entirely (W-1 repo and cache dirs, W-2 patterns).
+func (e *engine) excluded(d *dirNode, path string, isDir bool) bool {
+	return slices.Contains(e.o.SkipPaths, path) || e.o.Excludes.Match(path, isDir) || d.rules.Match(path, isDir)
+}
+
+// descend reports whether the walker goes into directory path: not for the
+// virtual file systems (W-1) or another file system (W-3), unless path is a
+// start point.
+func (e *engine) descend(d *dirNode, path string, st *syscall.Stat_t, start bool) bool {
+	if start {
+		return true
+	}
+	if slices.Contains(defaultSkips, path) {
+		return false
+	}
+	return e.o.CrossFS || st.Dev == d.dev
+}
+
+// defaultSkips are recorded as empty dirs when reached (S-1.2, ADR-0007 W-1).
+// A variable so tests can point it at a test tree.
+var defaultSkips = []string{"/proc", "/sys", "/dev", "/run", "/tmp"}
+
+const (
+	cacheTagName = "CACHEDIR.TAG"
+	cacheTagSig  = "Signature: 8a477f597d28d172789f06886806bc55"
+)
+
+// hasCacheTag reports whether dir holds a valid CACHEDIR.TAG (bford.info/cachedir).
+func hasCacheTag(dir string) bool {
+	f, err := openNoATime(filepath.Join(dir, cacheTagName))
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	b := make([]byte, len(cacheTagSig))
+	_, err = io.ReadFull(f, b)
+	return err == nil && string(b) == cacheTagSig
+}
+
 // walkEntry adds one entry (and, for a directory, its whole subtree) to d.
-func (e *engine) walkEntry(d *dirNode, path, name string) {
+// start marks a start point: never excluded, always descended.
+func (e *engine) walkEntry(d *dirNode, path, name string, start bool) {
 	if e.ctx.Err() != nil {
 		return
 	}
@@ -153,13 +259,30 @@ func (e *engine) walkEntry(d *dirNode, path, name string) {
 		e.entryError(path, err)
 		return
 	}
+	start = start || e.isStart(path)
+	if !start && e.excluded(d, path, ent.Type == format.TypeDir) {
+		if below := e.startsBelow(path); len(below) > 0 && ent.Type == format.TypeDir {
+			e.virtualDir(d, ent, path, below)
+		}
+		return
+	}
 	switch ent.Type {
 	case format.TypeDir:
 		e.stats.dirs.Add(1)
 		it := d.add(ent)
 		d.hold()
 		sub := e.newDir(d, it, path)
-		e.walkDir(sub, path)
+		if start {
+			sub.dev = st.Dev
+		}
+		switch {
+		case e.descend(d, path, st, start):
+			e.walkDir(sub, path)
+		default: // recorded as an empty dir, except for the way to start points inside
+			if below := e.startsBelow(path); len(below) > 0 {
+				e.walkVirtual(sub, path, below)
+			}
+		}
 		sub.done()
 	case format.TypeFile:
 		e.stats.files.Add(1)

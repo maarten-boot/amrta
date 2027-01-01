@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 
 // Package backup writes a snapshot of local paths into a store (ADR-0006
-// P-10, P-11). M2 scope: regular files, directories, symlinks, FIFOs, sockets
-// and device nodes with core metadata; walker rules, xattrs, ACLs, hardlinks,
-// sparse files and the client cache come in M3.
+// P-10, P-11, ADR-0007): regular files, directories, symlinks, FIFOs,
+// sockets and device nodes with their metadata, walker rules (default skips,
+// excludes, ignore files, CACHEDIR.TAG, one file system).
 package backup
 
 import (
@@ -22,6 +22,7 @@ import (
 	"github.com/maarten-boot/amrta/internal/compress"
 	"github.com/maarten-boot/amrta/internal/crypt"
 	"github.com/maarten-boot/amrta/internal/format"
+	"github.com/maarten-boot/amrta/internal/match"
 	"github.com/maarten-boot/amrta/internal/object"
 	"github.com/maarten-boot/amrta/internal/pack"
 	"github.com/maarten-boot/amrta/internal/repo"
@@ -52,6 +53,13 @@ type Options struct {
 	// directories would no longer deduplicate.
 	Atime bool
 	Now   func() time.Time
+
+	// Walker rules (ADR-0007 W-1..W-3). Start points are never excluded.
+	Excludes      match.Set // patterns, usually with base "/"
+	IgnoreFile    string    // per-dir pattern file name, e.g. ".amrtaignore"; "" = none
+	ExcludeCaches bool      // skip the contents of dirs with a valid CACHEDIR.TAG
+	CrossFS       bool      // descend into other file systems below a start point
+	SkipPaths     []string  // absolute paths left out entirely (repository, cache)
 }
 
 // EntryError is one entry that could not be backed up (S-1.11).
@@ -83,6 +91,8 @@ type engine struct {
 
 	stats struct{ files, dirs, bytes, newChunks, newBytes, errors atomic.Uint64 }
 
+	top []string // start points not inside another (the rest are found by the walk)
+
 	mu     sync.Mutex
 	refs   map[crypt.BlockID]struct{}
 	errs   []EntryError
@@ -102,7 +112,7 @@ func Run(ctx context.Context, store Store, o Options) (*Result, error) {
 	}
 	o.Paths = paths
 	start := o.Now()
-	e := &engine{o: o, store: store, refs: map[crypt.BlockID]struct{}{}}
+	e := &engine{o: o, store: store, refs: map[crypt.BlockID]struct{}{}, top: topLevel(paths)}
 	e.ctx, e.cancel = context.WithCancelCause(ctx)
 	defer e.cancel(nil)
 	if o.Config.Compression == compress.Zstd {
@@ -165,7 +175,8 @@ func (o *Options) defaults() error {
 }
 
 // cleanPaths makes start points absolute and clean, sorted, without
-// duplicates or paths inside another start point.
+// duplicates. A start point inside another is kept: it overrides excludes,
+// default skips and the file system boundary of the outer one.
 func cleanPaths(in []string) ([]string, error) {
 	if len(in) == 0 {
 		return nil, errors.New("backup: no paths")
@@ -178,15 +189,19 @@ func cleanPaths(in []string) ([]string, error) {
 		out = append(out, filepath.Clean(p))
 	}
 	slices.Sort(out)
-	out = slices.Compact(out)
-	keep := out[:0]
-	for _, p := range out {
+	return slices.Compact(out), nil
+}
+
+// topLevel returns the sorted start points that are not inside another.
+func topLevel(paths []string) []string {
+	var keep []string
+	for _, p := range paths {
 		if len(keep) > 0 && within(p, keep[len(keep)-1]) {
 			continue
 		}
 		keep = append(keep, p)
 	}
-	return keep, nil
+	return keep
 }
 
 func within(p, dir string) bool {

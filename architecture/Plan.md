@@ -31,7 +31,7 @@ Production-quality v1. Milestones in order; each ends with crosscheck + Handover
 - [x] I-2 actionlint in CI. zizmor not added (Rust/Python tool, not a Go module; needs pip/cargo/docker) — revisit.
 - [x] I-3 SECURITY.md.
 - [ ] I-4 branch protection on main (user, GitHub settings).
-- [ ] O-7 CLI library for M3.
+- [x] O-7 CLI library → kong (ADR-0006).
 
 ## M1 Core library (no I/O) — done locally 2026-12-30
 Steps: M1a hash + chunker ✔ · M1b classifier + zstd ✔ · M1c crypto ✔ · M1d object formats ✔ · M1e fuzz CI job ✔
@@ -89,7 +89,16 @@ Steps: M2a append APIs + ADR ✔ · M2b pack + index + repo ✔ · M2c pipeline 
 - [ ] M3: restore chunk fetch grouped by pack and offset (ADR-0006 P-12), with parallel restore.
 - Proves format before network.
 
-## M3 Client walker + metadata
+## M3 Client walker + metadata — in progress (ADR-0007 accepted 2027-01-01)
+Steps: M3a walker rules · M3b metadata · M3c change-during-read · M3d client cache · M3e restore metadata/partial/modes/dry-run · M3f parallel grouped restore · M3g find/diff · crosscheck
+- [x] M3a default skips, repo/cache auto-exclude, gitignore-subset excludes, `.amrtaignore`, `--exclude-caches`, one-file-system (W-1..W-3); nested start points override excludes/skips/fs boundary (T-151–T-154).
+- [ ] M3b xattrs + ACLs, owner names, hardlinks, sparse, devices (M-1..M-5).
+- [ ] M3c change-during-read retries, warnings vs errors (C-1, C-2).
+- [ ] M3d client cache (Pebble) + parent snapshot fallback, racy-mtime rule (K-1).
+- [ ] M3e restore: owner/xattrs/devices/hardlinks, `--include/--exclude`, `--skip-existing/--only-changed`, `--dry-run` (R-1..R-3).
+- [ ] M3f parallel restore, `Source.GetBatch` in storage order, reorder-buffer file key (R-4, ADR-0006 P-12).
+- [ ] M3g `find`, `diff` (R-5).
+Original scope:
 - Walker, excludes, one-file-system (S-1.1–S-1.3).
 - Full metadata: xattrs, ACLs, hardlinks, sparse, specials (S-1.4–S-1.9).
 - Change-during-read handling, partial exit codes (S-1.10, S-1.11).

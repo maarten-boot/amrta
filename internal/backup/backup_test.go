@@ -197,7 +197,7 @@ func TestBackupRestore(t *testing.T) {
 }
 
 // Start points below / get intermediate dirs with metadata; nested start
-// points are folded into their parent.
+// points are walked once, through their parent.
 func TestMultiplePaths(t *testing.T) {
 	src := makeTree(t)
 	r := newRepo(t)
@@ -207,7 +207,7 @@ func TestMultiplePaths(t *testing.T) {
 		t.Fatalf("%v %v", err, res)
 	}
 	s, _ := restore.LoadSnapshot(r, keys, res.Snapshot)
-	if len(s.Paths) != 3 {
+	if len(s.Paths) != 4 { // nested start points are recorded too (ADR-0007 W-1)
 		t.Fatalf("paths %q", s.Paths)
 	}
 	dst := filepath.Join(t.TempDir(), "dst")

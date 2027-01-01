@@ -126,6 +126,10 @@ All pending until code exists.
 - T-148 → S-10.2 — `--read-data-subset`: only selected chunks, stable across runs, file key skipped when partial, 0/100 = all — `TestVerifySubset` (restore), `TestEndToEnd` (clientcmd) — **pass**
 - T-149 → S-0.8 — version string contains name, version, commit, platform — `TestString` (version) — **pass**
 - T-150 → S-3.1 — default zstd level 1, level 1 and 3 outputs pinned — `TestGolden` (compress, F-6/F-14), `TestConfig` (format) — **pass**
+- T-151 → S-1.2, S-9.2 — pattern syntax (gitignore subset, ADR-0007 W-2): anchoring, basename, `**`, dir-only, escapes, errors, `MayMatchBelow`; fuzz `FuzzParseMatch` — `TestMatch`, `TestParseSkipAndErrors`, `TestMayMatchBelow`, `TestSetAndReadFrom` (match) — **pass**
+- T-152 → S-1.2 — backup excludes, `.amrtaignore` (anchored to its dir), `CACHEDIR.TAG`, skip paths, start points never excluded; bad ignore file → entry error — `TestExcludes`, `TestBadIgnoreFile` (backup) — **pass**
+- T-153 → S-1.2, S-1.3 — default skips kept as empty dirs, honoured as start points; one file system, `--cross-file-systems` — `TestDefaultSkips` (backup), `TestDescend` (backup, internal) — **pass**
+- T-154 → S-1.2 — CLI `--exclude`, `--exclude-file`, `--ignore-file-name`, repo inside start point skipped, bad pattern exit 3 — `TestBackupExcludes` (clientcmd) — **pass**
 - T-111 → S-20.6 — client RSS < 512 MiB for 10 M files — bench
 - T-113 → S-20.10 — go-licenses: no GPL/AGPL/unknown deps; SPDX header in every .go file — `make licenses`, `scripts/check-spdx.sh` — **pass** (local)
 - T-115 → S-20.8 — core (`internal/...`) coverage ≥ 85 % — `scripts/check-coverage.sh`, CI — **pass**

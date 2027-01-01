@@ -23,6 +23,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `Example*` functions for hash, chunker, classify, compress, crypt, format (run as tests).
 - `architecture/Formats.md` frozen-format golden registry; `scripts/check-formats.sh` in `make checks`.
 - Nightly fuzz workflow `fuzz-nightly` (5 min per target; crashing inputs uploaded as artifact, 14 days).
+- ADR-0007: client walker, metadata, cache and restore design (M3).
+- `internal/match`: gitignore-subset path patterns (excludes, ignore files, partial restore, find).
+- `amrta backup`: `--exclude`, `--exclude-file`, `--ignore-file-name` (default `.amrtaignore`), `--exclude-caches`, `--cross-file-systems`; default skips `/proc /sys /dev /run /tmp`; stays on one file system; the repository is never backed up into itself; nested start points override excludes.
 
 - `crypt`: append-style `SealFullTo`, `SealMetaTo`, `SealSharedTo`, `OpenTo`, `OpenSharedTo` (reuse buffers).
 - ADR-0006 (accepted): repository layout, pack format, index keys, crash order, backup pipeline.

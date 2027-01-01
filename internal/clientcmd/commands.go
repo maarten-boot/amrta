@@ -21,6 +21,7 @@ import (
 	"github.com/maarten-boot/amrta/internal/exitcode"
 	"github.com/maarten-boot/amrta/internal/format"
 	"github.com/maarten-boot/amrta/internal/index"
+	"github.com/maarten-boot/amrta/internal/match"
 	"github.com/maarten-boot/amrta/internal/repo"
 	"github.com/maarten-boot/amrta/internal/restore"
 	"github.com/maarten-boot/amrta/internal/version"
@@ -204,10 +205,41 @@ type BackupCmd struct {
 	Tag      []string `help:"Tag the snapshot (repeatable)."`
 	Hostname string   `help:"Hostname to record (default: this host)."`
 	Atime    bool     `help:"Record access times (off by default; see Spec S-1.4)."`
+
+	Exclude        []string `short:"e" help:"Exclude paths matching PATTERN (gitignore subset, repeatable)." placeholder:"PATTERN"`
+	ExcludeFile    []string `help:"Read exclude patterns from FILE, one per line (repeatable)." type:"existingfile" placeholder:"FILE"`
+	IgnoreFileName string   `default:".amrtaignore" help:"Per-directory exclude file name; empty to disable."`
+	ExcludeCaches  bool     `help:"Skip the contents of directories holding a valid CACHEDIR.TAG."`
+	CrossFS        bool     `name:"cross-file-systems" short:"x" help:"Descend into other file systems below a start point (default: stay on one)."`
+}
+
+// walkerRules compiles the exclude options (ADR-0007 W-2).
+func (c BackupCmd) walkerRules() (match.Set, error) {
+	set, err := match.ParseAll(c.Exclude, "/")
+	if err != nil {
+		return nil, usage("%v", err)
+	}
+	for _, name := range c.ExcludeFile {
+		f, err := os.Open(name) //nolint:gosec // user-named pattern file
+		if err != nil {
+			return nil, usage("%v", err)
+		}
+		s, err := match.ReadFrom(f, "/", name)
+		_ = f.Close()
+		if err != nil {
+			return nil, usage("%v", err)
+		}
+		set = append(set, s...)
+	}
+	return set, nil
 }
 
 // Run implements backup.
 func (c BackupCmd) Run(g *Globals) error {
+	excludes, err := c.walkerRules()
+	if err != nil {
+		return err
+	}
 	k, err := g.keys()
 	if err != nil {
 		return err
@@ -223,6 +255,8 @@ func (c BackupCmd) Run(g *Globals) error {
 	o := backup.Options{
 		Keys: k, Config: r.Config(), Paths: c.Paths, Tags: c.Tag, Hostname: c.Hostname,
 		Program: version.Version, Atime: c.Atime,
+		Excludes: excludes, IgnoreFile: c.IgnoreFileName, ExcludeCaches: c.ExcludeCaches, CrossFS: c.CrossFS,
+		SkipPaths: realPaths(r.Dir()),
 	}
 	if c.Shared {
 		o.Mode = crypt.Shared
@@ -252,6 +286,21 @@ func (c BackupCmd) Run(g *Globals) error {
 		return partial(fmt.Errorf("%d entries skipped", len(res.Errors)))
 	}
 	return nil
+}
+
+// realPaths returns each path made absolute, and also with symlinks
+// resolved when that differs, so the walker recognises it either way.
+func realPaths(paths ...string) []string {
+	var out []string
+	for _, p := range paths {
+		if a, err := filepath.Abs(p); err == nil {
+			out = append(out, a)
+			if r, err := filepath.EvalSymlinks(a); err == nil && r != a {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
 }
 
 func short(id crypt.BlockID) string { return id.String()[:16] }

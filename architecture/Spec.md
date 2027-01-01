@@ -28,7 +28,7 @@ Terms:
 
 ## S-1 Tree walk and metadata (client)
 - S-1.1 Walk from configurable start points (default `/`).
-- S-1.2 Always skip `/proc`, `/sys`, `/dev`, `/run`, `/tmp`; configurable extra excludes (glob, path prefix, `.amrtaignore`-style file).
+- S-1.2 Always skip `/proc`, `/sys`, `/dev`, `/run`, `/tmp` when reached (kept as empty dirs); configurable extra excludes: gitignore-subset patterns, per-dir `.amrtaignore`, `CACHEDIR.TAG` (ADR-0007 W-1, W-2). The repository and client cache are never backed up. An explicit start point is never excluded.
 - S-1.3 Stay on one filesystem per start point by default (`--one-file-system`); opt-in to cross.
 - S-1.4 Record per entry: type, path, mode, uid/gid (+ names), size, mtime/ctime (ns); atime only when enabled (off by default: reading changes it, which would defeat tree dedup; ADR-0006 P-15). inode/dev/ctime for change detection kept in the client cache only (S-5.1), not in snapshots; hardlinks recorded via link IDs (S-1.6).
 - S-1.5 Record xattrs (incl. `security.selinux`, `security.capability`) and POSIX ACLs.

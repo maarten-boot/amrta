@@ -5,3 +5,10 @@
 - M-1 snapshot by date (`pickSnapshot`, local time, date = end of day); M-2 `check --read-data-subset=N%` (restore `Options.Subset`, selection by block ID); M-3 ADR-0006 P-12 text: grouping by pack planned M3; M-4 CLAUDE.md lists Formats.md and Benchmarks.md; M-5 new S-0.8 (version output) with T-149, benchmarks listed under T-110; M-6 `compress.DefaultLevel = 1`, golden F-14 added, F-6 kept for level 3.
 - Level-1 benchmark (host loaded): CPU −15 %, ≈ 190 MiB/s projected on 4 cores, repo +2.6 %.
 - make ci green, coverage 88.8 %, 14 goldens.
+
+## M3 start
+- User: start M3.
+- ADR-0007 drafted (walker rules, metadata, change-during-read, client cache, restore modes, parallel grouped restore, find/diff). No snapshot format change needed.
+- User decisions: gitignore-subset excludes (no negation), restore owner by name then numeric, Pebble cache + parent-snapshot fallback, find/diff in M3 (M3g). ADR-0007 accepted.
+- Plan: M3 split into M3a..M3g.
+- M3a done: `internal/match` (gitignore subset), walker rules (default skips, excludes, `.amrtaignore`, CACHEDIR.TAG, one-fs, repo auto-skip), CLI flags. Nested start points override excludes/skips/fs boundary and are recorded in the snapshot. T-151–T-154. make ci green, coverage 89.1 %.
