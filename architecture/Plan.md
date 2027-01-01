@@ -86,7 +86,7 @@ Steps: M2a append APIs + ADR ✔ · M2b pack + index + repo ✔ · M2c pipeline 
 - [ ] Re-run benchmark on an idle host to confirm S-20.4. Single-pass file key (format change, ADR) only if still short.
 - [x] M2e crosscheck (end of M2): Crosscheck-2026-12-31-02 — all tests pass; mismatches M-1..M-6 await user OK.
 - [x] Crosscheck fixes M-1 snapshot by date · M-2 `--read-data-subset` · M-3 ADR P-12 text (grouping → M3) · M-4 CLAUDE.md lists Formats.md + Benchmarks.md · M-5 T-147..T-150, S-0.8 · M-6 zstd level 1.
-- [ ] M3: restore chunk fetch grouped by pack and offset (ADR-0006 P-12), with parallel restore.
+- [x] M3: restore chunk fetch grouped by pack and offset (ADR-0006 P-12), with parallel restore (M3f).
 - Proves format before network.
 
 ## M3 Client walker + metadata — in progress (ADR-0007 accepted 2027-01-01)
@@ -96,9 +96,9 @@ Steps: M3a walker rules · M3b metadata · M3c change-during-read · M3d client 
 - [ ] Xattr tests skip on `./tmp` (fuseblk, no xattrs): need a run on an xattr-capable fs (CI ext4, or user OK for another local dir).
 - [x] M3c change-during-read: re-open + fstat before/after, `--retries` (default 3), warning when still changing; entry mtime/ctime from the kept read (C-1, C-2, T-159).
 - [x] M3d `internal/cache` (Pebble, generations, prune below start points), batched hit check, parent snapshot fallback, racy-mtime rule; CLI `--cache-dir`, `--no-cache` (K-1, T-160–T-164).
-- [ ] Benchmark S-20.4 incremental: 1 M unchanged files < 2 min (cache hit path) → Benchmarks.md.
+- [~] Benchmark S-20.4 incremental: 20 k files 1.5 s → ≈ 75 s / 1 M by extrapolation (Benchmarks.md); confirm with a real 1 M-file tree.
 - [x] M3e restore rework (planner `plan.go`, `meta.go`, `file.go`): owner by name/number (root), xattrs, devices (root), hardlinks (head scan for partial restores), symlink times, `--include/--exclude`, `--overwrite/--skip-existing/--only-changed`, `--dry-run` (+ `--json` actions), `--numeric-owner`, grouped warnings, exit 1 on warnings (R-1..R-3, T-165–T-172).
-- [ ] M3f parallel restore, `Source.GetBatch` in storage order, reorder-buffer file key (R-4, ADR-0006 P-12).
+- [x] M3f parallel restore: `restore.BatchSource` / `Repo.GetBatch` (pack, offset order; one open per pack), batches ≤ 64 MiB / 512 files, each block fetched and decrypted once per batch, GOMAXPROCS workers, `WriteAt`, reorder-buffer file key, dir metadata by completion counters; Verify on the same path. Restore ≈ 2× faster (Benchmarks.md) (R-4, T-173, T-174).
 - [ ] M3g `find`, `diff` (R-5).
 Original scope:
 - Walker, excludes, one-file-system (S-1.1–S-1.3).

@@ -9,6 +9,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -28,8 +30,9 @@ type runner struct {
 	res    Result
 	rootID crypt.BlockID
 
-	buf   []byte // decrypted payload
-	plain []byte // decompressed chunk
+	pipe  *pipeline
+	mu    sync.Mutex // res.Errors
+	bytes atomic.Uint64
 
 	links  map[uint64]*linkState
 	heads  map[uint64]*format.Entry // all link heads of the snapshot, loaded on demand
@@ -43,16 +46,47 @@ type linkState struct {
 	head *format.Entry // the entry carrying the content
 }
 
-// pdir is a directory on the way to selected entries; it is created only
-// when something below it is restored (partial restore, S-9.2).
+// pdir is a directory being restored. One on the way to selected entries
+// is created only when something below it is (partial restore, S-9.2).
+// pending counts the planner's hold plus one per file and subdir in flight;
+// whoever drops it to zero applies the dir's metadata, after all children.
 type pdir struct {
+	r       *runner
 	parent  *pdir
 	path    string // target path
 	snap    string // snapshot path
 	ent     *format.Entry
 	created bool
 	keep    bool // existed and the policy keeps it: no metadata
+	pending atomic.Int64
 }
+
+func (r *runner) newDir(parent *pdir, p, sp string, e *format.Entry) *pdir {
+	d := &pdir{r: r, parent: parent, path: p, snap: sp, ent: e}
+	d.pending.Store(1)
+	if parent != nil {
+		parent.hold()
+	}
+	return d
+}
+
+func (d *pdir) hold() { d.pending.Add(1) }
+
+func (d *pdir) done() {
+	if d.pending.Add(-1) != 0 {
+		return
+	}
+	if d.ent != nil && d.created && !d.keep {
+		if err := d.r.meta(d.ent, d.path, d.snap); err != nil { // children changed its mtime
+			d.r.fail(d.snap, err)
+		}
+	}
+	if d.parent != nil {
+		d.parent.done()
+	}
+}
+
+func (r *runner) addBytes(n uint64) { r.bytes.Add(n) }
 
 // geteuid is replaced in tests.
 var geteuid = os.Geteuid
@@ -91,16 +125,31 @@ func (r *runner) run(snap crypt.BlockID) (*Result, error) {
 	r.links = map[uint64]*linkState{}
 	r.owners = newOwners(r.o.NumericOwner)
 	r.fails = newFailures()
-	root := &pdir{path: r.target, snap: "/", created: true}
-	if err := r.walk(s.Root, root, false); err != nil {
+	if r.fetch {
+		r.pipe = newPipeline(r)
+	}
+	root := r.newDir(nil, r.target, "/", nil)
+	root.created = true
+	err = r.walk(s.Root, root, false)
+	root.done()
+	if r.pipe != nil {
+		r.pipe.close() // every file finished, every dir's metadata applied
+	}
+	if err != nil {
 		return nil, err
 	}
+	if err := r.ctx.Err(); err != nil {
+		return nil, err
+	}
+	r.res.Bytes = r.bytes.Load()
 	r.res.Warnings = append(r.res.Warnings, r.fails.summary()...)
 	return &r.res, nil
 }
 
 func (r *runner) fail(p string, err error) {
+	r.mu.Lock()
 	r.res.Errors = append(r.res.Errors, EntryError{Path: p, Err: err})
+	r.mu.Unlock()
 }
 
 func (r *runner) act(op Op, sp string, e *format.Entry) {
@@ -137,14 +186,11 @@ func (r *runner) walk(id crypt.BlockID, pd *pdir, sel bool) error {
 				r.noteHead(e)
 			}
 			if isDir && r.o.Include.MayMatchBelow(sp) {
-				child := &pdir{parent: pd, path: p, snap: sp, ent: e}
-				if err := r.walk(e.Subtree, child, false); err != nil {
+				child := r.newDir(pd, p, sp, e) // created only if something below is
+				err := r.walk(e.Subtree, child, false)
+				child.done()
+				if err != nil {
 					return err
-				}
-				if child.created && !child.keep {
-					if err := r.meta(e, p, sp); err != nil {
-						r.fail(sp, err)
-					}
 				}
 			}
 			continue
@@ -153,7 +199,7 @@ func (r *runner) walk(id crypt.BlockID, pd *pdir, sel bool) error {
 			r.fail(pd.snap, err)
 			return nil
 		}
-		if err := r.entry(e, p, sp); err != nil {
+		if err := r.entry(e, p, sp, pd); err != nil {
 			if r.ctx.Err() != nil {
 				return r.ctx.Err()
 			}
@@ -179,7 +225,7 @@ func (r *runner) ensure(pd *pdir) error {
 	return nil
 }
 
-func (r *runner) entry(e *format.Entry, p, sp string) error {
+func (r *runner) entry(e *format.Entry, p, sp string, pd *pdir) error {
 	switch e.Type {
 	case format.TypeDir:
 		r.res.Dirs++
@@ -187,18 +233,15 @@ func (r *runner) entry(e *format.Entry, p, sp string) error {
 		if err != nil {
 			return err
 		}
-		child := &pdir{path: p, snap: sp, ent: e, created: true, keep: keep}
-		if err := r.walk(e.Subtree, child, true); err != nil {
-			return err
-		}
-		if keep {
-			return nil
-		}
-		return r.meta(e, p, sp) // after children: their creation changed mtime
+		child := r.newDir(pd, p, sp, e)
+		child.created, child.keep = true, keep
+		err = r.walk(e.Subtree, child, true)
+		child.done()
+		return err
 	case format.TypeFile:
 		r.res.Files++
 		if e.LinkID != 0 && !e.LinkHead {
-			return r.member(e, p, sp)
+			return r.member(e, p, sp, pd)
 		}
 		skip, err := r.prepare(p, e, sp, OpCreate)
 		if err != nil || skip {
@@ -207,13 +250,13 @@ func (r *runner) entry(e *format.Entry, p, sp string) error {
 			}
 			return err
 		}
-		if err := r.file(e, p); err != nil {
+		if err := r.file(e, e, p, sp, pd); err != nil {
 			return err
 		}
-		if e.LinkHead {
+		if e.LinkHead { // the file exists now: members can link to it
 			r.links[e.LinkID] = &linkState{path: p, head: e}
 		}
-		return r.meta(e, p, sp)
+		return nil
 	case format.TypeSymlink, format.TypeFIFO:
 		r.res.Other++
 		skip, err := r.prepare(p, e, sp, OpCreate)
@@ -367,7 +410,7 @@ func (r *runner) noteHead(e *format.Entry) {
 
 // member restores a hardlink member: a link to the group's restored file,
 // or, when none was restored, the head's content in its place.
-func (r *runner) member(e *format.Entry, p, sp string) error {
+func (r *runner) member(e *format.Entry, p, sp string, pd *pdir) error {
 	st := r.links[e.LinkID]
 	if st == nil {
 		h := r.head(e.LinkID)
@@ -395,11 +438,11 @@ func (r *runner) member(e *format.Entry, p, sp string) error {
 	if err != nil || skip {
 		return err
 	}
-	if err := r.file(st.head, p); err != nil {
+	if err := r.file(st.head, e, p, sp, pd); err != nil {
 		return err
 	}
 	st.path = p
-	return r.meta(e, p, sp)
+	return nil
 }
 
 // head finds the head of link group id anywhere in the snapshot; the first

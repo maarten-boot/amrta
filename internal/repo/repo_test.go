@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -449,5 +450,63 @@ func TestFileCache(t *testing.T) {
 	release()
 	if _, err := f.Stat(); err == nil {
 		t.Fatal("evicted handle not closed on release")
+	}
+}
+
+// T-173 → S-9.1 (ADR-0007 R-4): GetBatch returns every stored blob in
+// storage order and reports missing IDs.
+func TestGetBatch(t *testing.T) {
+	dir := newRepo(t)
+	r := openRW(t, dir, Options{TargetSize: 1 << 10}) // several packs
+	defer func() { _ = r.Close() }()
+	var ids []pack.ID
+	want := map[pack.ID][]byte{}
+	for i := range 40 {
+		data := bytes.Repeat([]byte{byte(i)}, 300)
+		env := data
+		id := pack.ID(blake3.Sum256(data))
+		if _, err := r.Put(id, pack.TypePlain, env); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+		want[id] = env
+	}
+	if err := r.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	rev := slices.Clone(ids)
+	slices.Reverse(rev)
+	rev = append(rev, pid(99))
+	var got []pack.ID
+	var lastPack, lastOff uint32
+	missing := 0
+	err := r.GetBatch(rev, func(id pack.ID, blob []byte, typ pack.Type, err error) error {
+		if err != nil {
+			if !errors.Is(err, ErrNotFound) {
+				t.Errorf("%s: %v", id, err)
+			}
+			missing++
+			return nil
+		}
+		loc, _, _ := r.idx.Get(id)
+		if loc.Pack < lastPack || (loc.Pack == lastPack && loc.Offset < lastOff) {
+			t.Errorf("not in storage order at %s", id)
+		}
+		lastPack, lastOff = loc.Pack, loc.Offset
+		if !bytes.Equal(blob, want[id]) || typ != pack.TypePlain {
+			t.Errorf("%s: wrong blob", id)
+		}
+		got = append(got, id)
+		return nil
+	})
+	if err != nil || len(got) != len(ids) || missing != 1 {
+		t.Fatalf("err %v, got %d, missing %d", err, len(got), missing)
+	}
+	stop := errors.New("stop")
+	if err := r.GetBatch(ids, func(pack.ID, []byte, pack.Type, error) error { return stop }); !errors.Is(err, stop) {
+		t.Errorf("fn error not returned: %v", err)
+	}
+	if err := r.GetBatch([]pack.ID{pid(98)}, func(pack.ID, []byte, pack.Type, error) error { return stop }); !errors.Is(err, stop) {
+		t.Errorf("fn error on missing id not returned: %v", err)
 	}
 }

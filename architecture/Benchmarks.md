@@ -2,6 +2,24 @@
 
 Results of performance runs against Spec S-20.4 / S-20.6. Newest first.
 
+## 2027-01-01 — M3f parallel restore, M3d incremental (cache)
+
+Same host and dataset (`tmp/bench`, 1.1 GiB, 20 036 files); load average 2.7–3.3 on 6 vCPU.
+Restore target on the same fuseblk share. Old = serial restore (6e6a07d), new = batched fetch
+in storage order + GOMAXPROCS workers. Output identical (`diff -r`).
+
+| run | wall | user | sys |
+|-----|------|------|-----|
+| restore old | 24.3 s / 19.9 s | 10.8 / 9.6 s | 8.1 / 4.7 s |
+| restore new | 11.5 s / 10.3 s | 10.9 / 10.1 s | 6.7 / 6.2 s |
+| first backup (`--no-cache`) | 10.3 s | | |
+| incremental, parent snapshot (no cache entries) | 1.64 s | | |
+| incremental, cache | 1.52 s | | |
+
+Restore ≈ 2× faster in wall time (CPU unchanged: the serial path waited on I/O). Incremental
+cache path: 20 k unchanged files in 1.5 s → ≈ 75 s per 1 M files by extrapolation (S-20.4:
+< 2 min), dominated by lstat + xattr reads; to confirm with a real 1 M-file tree.
+
 ## 2027-01-01 — zstd level 1 default (user decision)
 
 Same host, dataset and binary path as below; host again loaded (load average 7.5).

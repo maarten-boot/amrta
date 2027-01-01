@@ -45,6 +45,9 @@ type Options struct {
 	// OnAction, when set, is called for every entry acted on (dry-run
 	// listing, verbose output). Called from one goroutine.
 	OnAction func(Action)
+	// Workers decrypt, check and write chunks in parallel (default
+	// GOMAXPROCS); blocks are fetched in batches in storage order (R-4).
+	Workers int
 
 	// Subset is for Verify: check only chunks whose ID falls in this
 	// percentage (1..99; 0 or ≥ 100 = all). Selection is by block ID, so

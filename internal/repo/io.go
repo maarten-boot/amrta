@@ -3,10 +3,12 @@
 package repo
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"lukechampine.com/blake3"
@@ -315,6 +317,81 @@ func (r *Repo) Get(id pack.ID) ([]byte, pack.Type, error) {
 		return nil, 0, fmt.Errorf("repo: block %s: %w", id, err)
 	}
 	return blob, loc.Type, nil
+}
+
+// GetBatch reads the committed blobs ids in storage order (pack, then
+// offset), opening each pack once, and calls fn for each; ids not stored
+// get ErrNotFound. Each blob is a new slice the caller may keep. An error
+// from fn stops the batch and is returned (ADR-0007 R-4).
+func (r *Repo) GetBatch(ids []pack.ID, fn func(id pack.ID, blob []byte, t pack.Type, err error) error) error {
+	if r.shut.Load() {
+		return errors.New("repo: closed")
+	}
+	items := make([]batchItem, 0, len(ids))
+	for _, id := range ids {
+		loc, ok, err := r.idx.Get(id)
+		if err == nil && !ok {
+			err = fmt.Errorf("%w: %s", ErrNotFound, id)
+		}
+		if err != nil {
+			if ferr := fn(id, nil, 0, err); ferr != nil {
+				return ferr
+			}
+			continue
+		}
+		items = append(items, batchItem{id, loc})
+	}
+	slices.SortFunc(items, func(a, b batchItem) int {
+		return cmp.Or(cmp.Compare(a.loc.Pack, b.loc.Pack), cmp.Compare(a.loc.Offset, b.loc.Offset))
+	})
+	for i := 0; i < len(items); {
+		num := items[i].loc.Pack
+		j := i
+		for j < len(items) && items[j].loc.Pack == num {
+			j++
+		}
+		if err := r.readPackItems(num, items[i:j], fn); err != nil {
+			return err
+		}
+		i = j
+	}
+	return nil
+}
+
+type batchItem struct {
+	id  pack.ID
+	loc index.Loc
+}
+
+// readPackItems reads items, all in pack num, through one open file.
+func (r *Repo) readPackItems(num uint32, items []batchItem, fn func(id pack.ID, blob []byte, t pack.Type, err error) error) error {
+	r.mu.Lock()
+	p, ok := r.packs[num]
+	r.mu.Unlock()
+	var f *os.File
+	var release func()
+	var err error
+	if !ok {
+		err = fmt.Errorf("repo: unknown pack %d", num)
+	} else if f, release, err = r.files.open(num, r.packPath(p.Name)); err != nil {
+		err = fmt.Errorf("repo: %w", err)
+	} else {
+		defer release()
+	}
+	for _, it := range items {
+		id, loc := it.id, it.loc
+		var blob []byte
+		rerr := err
+		if rerr == nil {
+			if blob, rerr = pack.ReadRecord(f, loc.Entry(id)); rerr != nil {
+				rerr = fmt.Errorf("repo: block %s: %w", id, rerr)
+			}
+		}
+		if ferr := fn(id, blob, loc.Type, rerr); ferr != nil {
+			return ferr
+		}
+	}
+	return nil
 }
 
 // AddSnapshot flushes all packs, then records the snapshot ref, so a ref never

@@ -19,3 +19,4 @@ Root: `./tmp/` (project root, git-ignored)
 | ./tmp/_benchprof/ | profiling harness (`_` keeps it out of ./...) | 2026-12-31 | kept |
 | ./tmp/benchrepo, benchkey, benchpw, prof/ | benchmark repo, key, profiles | 2026-12-31 | removed |
 | ./tmp/e2e/ | manual CLI test (M2d) | 2026-12-31 | removed |
+| ./tmp/rbench/ | M3f restore/incremental benchmark (binaries, repo, restore target) | 2027-01-01 | removed |

@@ -100,7 +100,7 @@ walker ─► R readers (default 2: read, classify, chunk) ─► W workers (GOM
 - Throughput estimate from M1 benchmarks: ≈150 MB/s per core for default-class data → 4 cores > 200 MB/s (S-20.4). Measured in M2e.
 
 ## P-12 Restore and verify
-- Restore reads trees, fetches chunks (M2: per file in chunk order; grouping by pack and offset is planned with parallel restore in M3), opens, decompresses, and checks every chunk key and the file key (S-4.7). Any mismatch: file reported, exit 2.
+- Restore reads trees, fetches chunks (M2: per file in chunk order; since M3f grouped in batches by pack and offset, parallel — ADR-0007 R-4), opens, decompresses, and checks every chunk key and the file key (S-4.7). Any mismatch: file reported, exit 2.
 - `check` (repo, no keys): index ↔ packs, record checksums, pack names, shared IDs (S-10.1).
 - `check --read-data` (client): decrypt and verify all or a sample (S-10.2): `--read-data-subset=N%` selects chunks with `uint64(id[0:8]) mod 100 < N`.
 

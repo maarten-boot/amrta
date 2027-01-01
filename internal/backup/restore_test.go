@@ -210,10 +210,10 @@ func TestRestoreDryRun(t *testing.T) {
 }
 
 // noChunks fails every chunk read: a dry run must not fetch data.
-type noChunks struct{ *repo.Repo }
+type noChunks struct{ r *repo.Repo }
 
 func (n *noChunks) Get(id crypt.BlockID) ([]byte, pack.Type, error) {
-	b, typ, err := n.Repo.Get(id)
+	b, typ, err := n.r.Get(id)
 	if typ == pack.TypeChunk {
 		return nil, 0, errors.New("chunk fetched in dry run")
 	}

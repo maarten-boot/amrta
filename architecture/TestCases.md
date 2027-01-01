@@ -148,6 +148,8 @@ All pending until code exists.
 - T-170 → S-1.8 — sparse file restored sparse, same content — `TestRestoreSparse` (backup) — **pass**
 - T-171 → S-9.4 — owner by name / number / `--numeric-owner`; fake root: chown, grouped owner warning, mknod error; devices without root = warning — `TestOwners`, `TestFakeRootOwnerAndDevices`, `TestFailuresSummary`, `TestSparseAndSpecials` (restore) — **pass**
 - T-172 → S-9.2, S-9.5 — CLI `restore -i/-e/-n`, `--json` dry run, existing flags mutually exclusive, bad pattern exit 3 — `TestRestoreFlags` (clientcmd) — **pass**
+- T-173 → S-9.1 — `Repo.GetBatch`: all blobs in storage order, missing IDs reported, fn error stops — `TestGetBatch` (repo) — **pass**
+- T-174 → S-9.1, S-4.7 — parallel restore: out-of-order delivery, many batches, repeated chunks, wrong file key caught, cancel, dropped block — `TestPipelineOutOfOrder`, `TestPipelineCancel`, `TestPipelineDroppedBlock` (restore), race detector — **pass**
 - T-111 → S-20.6 — client RSS < 512 MiB for 10 M files — bench
 - T-113 → S-20.10 — go-licenses: no GPL/AGPL/unknown deps; SPDX header in every .go file — `make licenses`, `scripts/check-spdx.sh` — **pass** (local)
 - T-115 → S-20.8 — core (`internal/...`) coverage ≥ 85 % — `scripts/check-coverage.sh`, CI — **pass**

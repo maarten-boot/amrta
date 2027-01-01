@@ -9,6 +9,7 @@ import (
 	"os/user"
 	"slices"
 	"strconv"
+	"sync"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -77,6 +78,7 @@ func modeBits(m uint32) os.FileMode {
 // when it exists here, else the recorded number.
 type owners struct {
 	numeric       bool
+	mu            sync.Mutex
 	users, groups map[string]int // -1 = name unknown here
 }
 
@@ -89,6 +91,8 @@ func (o *owners) ids(e *format.Entry) (uid, gid int) {
 	if o.numeric {
 		return uid, gid
 	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	if id := lookupID(o.users, e.User, func(n string) (string, error) {
 		u, err := user.Lookup(n)
 		if err != nil {
@@ -130,6 +134,7 @@ func lookupID(cache map[string]int, name string, look func(string) (string, erro
 // failures groups repeated metadata failures (an SELinux label refused on
 // every file of a restore as non-root) into one warning per kind and cause.
 type failures struct {
+	mu    sync.Mutex
 	order []string
 	byKey map[string]*failure
 }
@@ -143,6 +148,8 @@ func newFailures() *failures { return &failures{byKey: map[string]*failure{}} }
 
 func (f *failures) add(kind, cause, path string) {
 	k := kind + "\x00" + cause
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if x, ok := f.byKey[k]; ok {
 		x.n++
 		return

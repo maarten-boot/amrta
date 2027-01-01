@@ -316,8 +316,9 @@ func writable(dir string) {
 	})
 }
 
-// tamper flips a bit in every chunk it serves.
-type tamper struct{ *repo.Repo }
+// tamper flips a bit in every chunk it serves. It holds the repo in a
+// named field, so the repo's GetBatch is not promoted past Get.
+type tamper struct{ Repo *repo.Repo }
 
 func (t *tamper) Get(id crypt.BlockID) ([]byte, pack.Type, error) {
 	b, typ, err := t.Repo.Get(id)
