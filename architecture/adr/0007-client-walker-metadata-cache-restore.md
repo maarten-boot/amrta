@@ -152,7 +152,9 @@ head becomes the link target for its members. `--dry-run`: walk and print the ac
 ## R-5 `find` and `diff` (S-9.6)
 `find PAT [--snapshot S]...` (W-2 syntax, all snapshots by default) prints snapshot, path,
 type, size, mtime. `diff A B` walks both trees, skips equal subtree IDs (tree dedup makes this
-fast), prints `+`/`-`/`M` (content) / `m` (metadata only).
+fast), prints `+`/`-`/`M` (content) / `m` (metadata only). Metadata compared: mode,
+owner ids and names, mtime, xattrs, symlink target, rdev (not ctime/atime). A type change is
+`-` then `+`; an added or removed dir lists its whole subtree. Package `internal/browse`.
 
 ## Consequences
 - `backup.Options`, `restore.Options`, CLI flags grow; `restore.Source` gains `GetBatch`.

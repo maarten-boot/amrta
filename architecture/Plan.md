@@ -78,9 +78,9 @@ Steps: M2a append APIs + ADR ✔ · M2b pack + index + repo ✔ · M2c pipeline 
 - [x] M2c `internal/restore`: restore + verify, chunk and file key checks, holes, overwrite rules (T-45, T-138).
 - [x] M2c repo: RefList ID in snapshot refs, plain ID check, pack file handle cache (T-144).
 - [x] User OK: Spec S-1.4 — atime not recorded by default (ADR-0006 P-15).
-- [ ] Later: parallel restore (M3); hardlinks, xattrs, sparse detection, change-during-read (M3); per-path mode policy (M5); group numbers for group secrets (M5).
+- [x] Parallel restore, hardlinks, xattrs, sparse, change-during-read done in M3. Open: per-path mode policy (M5); group numbers for group secrets (M5).
 - [x] M2d `internal/clientcmd` (kong v1.17.0, x/term v0.49.0): `init`, `key init|show|add-passphrase|recover`, `backup [--shared --tag --hostname --atime]`, `snapshots`, `ls`, `restore [--overwrite]`, `check [--read-data] [snapshot]`; `--repo/--key-file/--password-file` + env vars; `--json`; exit codes 0/1/2/3; SIGINT/SIGTERM cancel (T-139, T-101). README quick start.
-- [ ] Later: restore into existing dirs with skip/changed modes (S-9.5, M3); `forget` (M6); `find`/`diff`/`stats` (S-9.6, M3+); TOML config (M7).
+- [x] Restore into existing dirs with skip/changed modes (S-9.5) and `find`/`diff` (S-9.6) done in M3. Open: `forget` (M6), `stats` (S-11.1, M6/M7), TOML config (M7).
 - [x] M2e benchmark + profiling (`architecture/Benchmarks.md`): zstd encoder concurrency, background sealer, async pack writes, index lookups off the lock, reused chunker buffers. 63 → ≈ 170 MiB/s projected (4 cores, mixed data, loaded host).
 - [x] S-20.4 decision: zstd level 1 default for new repos (user, 2027-01-01) → ≈ 190 MiB/s projected.
 - [ ] Re-run benchmark on an idle host to confirm S-20.4. Single-pass file key (format change, ADR) only if still short.
@@ -99,7 +99,8 @@ Steps: M3a walker rules · M3b metadata · M3c change-during-read · M3d client 
 - [~] Benchmark S-20.4 incremental: 20 k files 1.5 s → ≈ 75 s / 1 M by extrapolation (Benchmarks.md); confirm with a real 1 M-file tree.
 - [x] M3e restore rework (planner `plan.go`, `meta.go`, `file.go`): owner by name/number (root), xattrs, devices (root), hardlinks (head scan for partial restores), symlink times, `--include/--exclude`, `--overwrite/--skip-existing/--only-changed`, `--dry-run` (+ `--json` actions), `--numeric-owner`, grouped warnings, exit 1 on warnings (R-1..R-3, T-165–T-172).
 - [x] M3f parallel restore: `restore.BatchSource` / `Repo.GetBatch` (pack, offset order; one open per pack), batches ≤ 64 MiB / 512 files, each block fetched and decrypted once per batch, GOMAXPROCS workers, `WriteAt`, reorder-buffer file key, dir metadata by completion counters; Verify on the same path. Restore ≈ 2× faster (Benchmarks.md) (R-4, T-173, T-174).
-- [ ] M3g `find`, `diff` (R-5).
+- [x] M3g `internal/browse` (Find pruned by pattern, Diff skipping equal subtree IDs); CLI `find [-s SNAP]... PATTERN...`, `diff A B`, `--json` (R-5, T-175–T-177).
+- [ ] M3 crosscheck.
 Original scope:
 - Walker, excludes, one-file-system (S-1.1–S-1.3).
 - Full metadata: xattrs, ACLs, hardlinks, sparse, specials (S-1.4–S-1.9).

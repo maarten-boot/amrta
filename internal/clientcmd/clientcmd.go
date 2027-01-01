@@ -44,6 +44,8 @@ type CLI struct {
 	Backup    BackupCmd    `cmd:"" help:"Back up paths into a new snapshot."`
 	Snapshots SnapshotsCmd `cmd:"" help:"List this client's snapshots."`
 	Ls        LsCmd        `cmd:"" help:"List the entries of a snapshot."`
+	Find      FindCmd      `cmd:"" help:"Find entries in snapshots by pattern."`
+	Diff      DiffCmd      `cmd:"" help:"Show differences between two snapshots."`
 	Restore   RestoreCmd   `cmd:"" help:"Restore a snapshot to a directory."`
 	Check     CheckCmd     `cmd:"" help:"Check repository consistency (and, with --read-data, every block)."`
 }

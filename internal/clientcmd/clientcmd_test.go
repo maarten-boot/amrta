@@ -387,3 +387,47 @@ func TestRestoreFlags(t *testing.T) {
 	e.run(exitcode.Usage, "restore", "latest", "-t", dst, "-i", "!x")
 	e.run(exitcode.Usage, "restore", "latest", "-t", dst, "-e", "[")
 }
+
+// T-177 → S-9.6: CLI find and diff.
+func TestFindDiff(t *testing.T) {
+	e := newEnv(t)
+	e.run(exitcode.OK, "init")
+	e.run(exitcode.OK, "backup", e.src)
+	write(t, filepath.Join(e.src, "new.txt"), "n")
+	e.run(exitcode.OK, "backup", e.src)
+	out, _ := e.run(exitcode.OK, "find", "*.txt")
+	if strings.Count(out, "a.txt") != 2 || strings.Count(out, "new.txt") != 1 {
+		t.Errorf("find:\n%s", out)
+	}
+	out, _ = e.run(exitcode.OK, "--json", "find", "-s", "latest", "new.txt")
+	if !strings.Contains(out, `"path"`) || !strings.Contains(out, "new.txt") {
+		t.Errorf("find json: %s", out)
+	}
+	refs := strings.Fields(e.snapshotIDs())
+	out, _ = e.run(exitcode.OK, "diff", refs[0], refs[1])
+	if !strings.Contains(out, "+ "+filepath.Join(e.src, "new.txt")) || !strings.Contains(out, "1 added") {
+		t.Errorf("diff:\n%s", out)
+	}
+	out, _ = e.run(exitcode.OK, "--json", "diff", refs[0], "latest")
+	if !strings.Contains(out, `"op": "+"`) {
+		t.Errorf("diff json: %s", out)
+	}
+	e.run(exitcode.Usage, "find", "!x")
+	e.run(exitcode.Error, "diff", "ffffffff", "latest")
+}
+
+// snapshotIDs returns this client's snapshot IDs, oldest first.
+func (e *env) snapshotIDs() string {
+	out, _ := e.run(exitcode.OK, "--json", "snapshots")
+	var list []struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal([]byte(out), &list); err != nil {
+		e.t.Fatal(err)
+	}
+	var ids []string
+	for _, s := range list {
+		ids = append(ids, s.ID)
+	}
+	return strings.Join(ids, " ")
+}

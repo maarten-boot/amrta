@@ -31,6 +31,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Client cache (`internal/cache`, Pebble): unchanged files are skipped without reading; previous snapshot of the same host used when the cache is empty; `amrta backup --cache-dir`, `--no-cache`.
 - `amrta restore`: partial restore (`--include`, `--exclude`), `--dry-run`, `--skip-existing`, `--only-changed`, `--numeric-owner`; restores owners (as root, by name then number), xattrs/ACLs, hardlinks, devices (root), sparse files, symlink times; repeated metadata failures grouped into one warning.
 - Parallel restore and `check --read-data`: blocks fetched in batches in storage order (one open per pack, each block once), decrypted and written by several workers (≈ 2× faster restore).
+- `amrta find` (pattern search over snapshots) and `amrta diff` (changes between two snapshots; unchanged subtrees skipped).
 
 - `crypt`: append-style `SealFullTo`, `SealMetaTo`, `SealSharedTo`, `OpenTo`, `OpenSharedTo` (reuse buffers).
 - ADR-0006 (accepted): repository layout, pack format, index keys, crash order, backup pipeline.

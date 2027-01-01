@@ -150,6 +150,9 @@ All pending until code exists.
 - T-172 → S-9.2, S-9.5 — CLI `restore -i/-e/-n`, `--json` dry run, existing flags mutually exclusive, bad pattern exit 3 — `TestRestoreFlags` (clientcmd) — **pass**
 - T-173 → S-9.1 — `Repo.GetBatch`: all blobs in storage order, missing IDs reported, fn error stops — `TestGetBatch` (repo) — **pass**
 - T-174 → S-9.1, S-4.7 — parallel restore: out-of-order delivery, many batches, repeated chunks, wrong file key caught, cancel, dropped block — `TestPipelineOutOfOrder`, `TestPipelineCancel`, `TestPipelineDroppedBlock` (restore), race detector — **pass**
+- T-175 → S-9.6 — find: pattern match, pruned walk, fn error, bad root — `TestFind` (browse) — **pass**
+- T-176 → S-9.6 — diff: added/removed (with subtree), content, metadata, type change; equal subtree not loaded; self-diff empty — `TestDiff` (browse) — **pass**
+- T-177 → S-9.6 — CLI `find` (all snapshots, `-s`, `--json`), `diff` (text summary, `--json`), errors — `TestFindDiff` (clientcmd) — **pass**
 - T-111 → S-20.6 — client RSS < 512 MiB for 10 M files — bench
 - T-113 → S-20.10 — go-licenses: no GPL/AGPL/unknown deps; SPDX header in every .go file — `make licenses`, `scripts/check-spdx.sh` — **pass** (local)
 - T-115 → S-20.8 — core (`internal/...`) coverage ≥ 85 % — `scripts/check-coverage.sh`, CI — **pass**

@@ -3,7 +3,7 @@
 Self-hosted, multi-client, deduplicating incremental backup for Linux, written in Go.
 Name: Sanskrit *amṛta*, loosely "never-die".
 
-Status: milestone M2 — local backups work (client + repository directory on the same machine). No server yet (M4); not for production data yet.
+Status: milestone M3 — local backups work (client + repository directory on the same machine) with full Linux metadata, excludes, client cache and parallel restore. No server yet (M4); not for production data yet.
 
 - Content-defined chunking; chunks identified by `[SHA-256, BLAKE3, length]`.
 - Per-path privacy: *full* (private per client) or *shared* (convergent encryption, deduplicated across clients).
@@ -40,6 +40,8 @@ bin/amrta backup /home/me /etc      # full (private) mode; --shared for cross-cl
 bin/amrta backup / -e '*.o' -e '/home/*/.cache/' --exclude-caches   # stays on one file system (-x to cross)
 bin/amrta snapshots                 # this client's snapshots
 bin/amrta ls latest /home/me/docs   # entries below a path
+bin/amrta find '*.pdf' -s latest    # search snapshots (all by default)
+bin/amrta diff 2026-12-31 latest    # + added, - removed, M content, m metadata
 bin/amrta restore latest --target /tmp/restore   # absolute paths recreated below target
 bin/amrta restore latest -t /srv/r -i /home/me/docs -e '*.iso' -n   # partial, dry run
 bin/amrta restore latest -t / --only-changed      # or --overwrite / --skip-existing; owners set as root
