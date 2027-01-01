@@ -130,6 +130,10 @@ All pending until code exists.
 - T-152 → S-1.2 — backup excludes, `.amrtaignore` (anchored to its dir), `CACHEDIR.TAG`, skip paths, start points never excluded; bad ignore file → entry error — `TestExcludes`, `TestBadIgnoreFile` (backup) — **pass**
 - T-153 → S-1.2, S-1.3 — default skips kept as empty dirs, honoured as start points; one file system, `--cross-file-systems` — `TestDefaultSkips` (backup), `TestDescend` (backup, internal) — **pass**
 - T-154 → S-1.2 — CLI `--exclude`, `--exclude-file`, `--ignore-file-name`, repo inside start point skipped, bad pattern exit 3 — `TestBackupExcludes` (clientcmd) — **pass**
+- T-155 → S-1.5 — xattrs (incl. > 256-byte value) and POSIX ACL recorded raw and sorted; symlinks not followed; fs without xattrs quiet — `TestXattrs` (skips without user xattrs), `TestNoXattrSupportIsQuiet` (backup) — **pass** / skip on fuseblk
+- T-156 → S-1.4 — owner and group names recorded with uid/gid — `TestOwnerNames` (backup) — **pass**
+- T-157 → S-1.6 — hardlinks: head carries content, members share link ID without content; IDs and unrelated trees stable when a group is added — `TestHardlinks` (backup) — **pass**
+- T-158 → S-1.8 — sparse: holes recorded not read, all-hole file, data regions only — `TestSparse` (backup) — **pass**
 - T-111 → S-20.6 — client RSS < 512 MiB for 10 M files — bench
 - T-113 → S-20.10 — go-licenses: no GPL/AGPL/unknown deps; SPDX header in every .go file — `make licenses`, `scripts/check-spdx.sh` — **pass** (local)
 - T-115 → S-20.8 — core (`internal/...`) coverage ≥ 85 % — `scripts/check-coverage.sh`, CI — **pass**

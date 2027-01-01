@@ -76,6 +76,7 @@ type Result struct {
 	RefList  crypt.BlockID
 	Stats    format.Stats
 	Errors   []EntryError // skipped entries; the snapshot is still valid (exit 1)
+	Warnings []EntryError // entries stored with something missing, e.g. xattrs (exit 1)
 }
 
 type engine struct {
@@ -91,11 +92,14 @@ type engine struct {
 
 	stats struct{ files, dirs, bytes, newChunks, newBytes, errors atomic.Uint64 }
 
-	top []string // start points not inside another (the rest are found by the walk)
+	top   []string // start points not inside another (the rest are found by the walk)
+	names *names   // walker only
+	links *links   // walker only
 
 	mu     sync.Mutex
 	refs   map[crypt.BlockID]struct{}
 	errs   []EntryError
+	warns  []EntryError
 	rootID crypt.BlockID
 }
 
@@ -112,7 +116,10 @@ func Run(ctx context.Context, store Store, o Options) (*Result, error) {
 	}
 	o.Paths = paths
 	start := o.Now()
-	e := &engine{o: o, store: store, refs: map[crypt.BlockID]struct{}{}, top: topLevel(paths)}
+	e := &engine{
+		o: o, store: store, refs: map[crypt.BlockID]struct{}{}, top: topLevel(paths),
+		names: newNames(), links: newLinks(),
+	}
 	e.ctx, e.cancel = context.WithCancelCause(ctx)
 	defer e.cancel(nil)
 	if o.Config.Compression == compress.Zstd {
@@ -216,6 +223,13 @@ func (e *engine) addRef(id crypt.BlockID) {
 	e.mu.Unlock()
 }
 
+// entryWarning records an entry that was stored incompletely (ADR-0007 C-2).
+func (e *engine) entryWarning(path string, err error) {
+	e.mu.Lock()
+	e.warns = append(e.warns, EntryError{Path: path, Err: err})
+	e.mu.Unlock()
+}
+
 func (e *engine) entryError(path string, err error) {
 	e.stats.errors.Add(1)
 	e.mu.Lock()
@@ -239,7 +253,7 @@ func (e *engine) finish(start time.Time) (*Result, error) {
 	res := &Result{Stats: format.Stats{
 		Files: e.stats.files.Load(), Dirs: e.stats.dirs.Load(), Bytes: e.stats.bytes.Load(),
 		NewChunks: e.stats.newChunks.Load(), NewBytes: e.stats.newBytes.Load(), Errors: e.stats.errors.Load(),
-	}, Errors: e.errs}
+	}, Errors: e.errs, Warnings: e.warns}
 	s := format.NewSnapshot()
 	s.Hostname, s.Tags, s.Program, s.Root, s.Stats = e.o.Hostname, e.o.Tags, e.o.Program, e.rootID, res.Stats
 	for _, p := range e.o.Paths {

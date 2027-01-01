@@ -57,8 +57,10 @@ Names looked up at backup time from `/etc/passwd` / `/etc/group` via `os/user` (
 ## M-3 Hardlinks (S-1.6)
 - Regular files with `nlink > 1` tracked by `(dev, ino)` in the walker (single goroutine,
   deterministic order). First one in walk order = head (`LinkHead`, carries content); later
-  ones = members (same `LinkID`, no content). `LinkID` numbered 1.. in walk order per
-  snapshot.
+  ones = members (same `LinkID`, no content, `Size` of the file for `ls`). `LinkID` = first 8
+  bytes of SHA-256(head path), next free value on a collision within the snapshot (changed
+  in M3b from "numbered in walk order": a new link group would renumber all later groups and
+  change their trees, breaking tree dedup).
 - Dirs, symlinks and specials: hardlinks to non-files are not tracked (kernel forbids dir
   links; symlink/device links stored as separate entries).
 - Head read fails → members are kept; restore reports them as errors ("link head missing").

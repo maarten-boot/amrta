@@ -18,6 +18,7 @@ import (
 	"github.com/maarten-boot/amrta/internal/format"
 	"github.com/maarten-boot/amrta/internal/hash"
 	"github.com/maarten-boot/amrta/internal/pack"
+	"golang.org/x/sys/unix"
 )
 
 // fileTask is one regular file. pending counts the reader's hold plus one
@@ -27,7 +28,9 @@ type fileTask struct {
 	it      *item
 	path    string
 	size    int64
+	blocks  int64 // 512-byte blocks allocated: fewer than size means holes
 	class   classify.Class
+	holes   []format.Extent
 	jobs    []*chunkJob // appended by the reader only
 	key     hash.Key    // whole-file key, set by the reader
 	read    uint64
@@ -49,7 +52,10 @@ func (f *fileTask) done() {
 		return
 	}
 	ent := &f.it.ent
-	ent.Class, ent.Size, ent.FileKey = f.class, f.read, f.key
+	ent.Class, ent.Size, ent.FileKey, ent.Holes = f.class, f.read, f.key, f.holes
+	for _, h := range f.holes {
+		ent.Size += h.Len
+	}
 	ent.Chunks = make([]format.ChunkRef, len(f.jobs))
 	for i, j := range f.jobs {
 		ent.Chunks[i] = j.ref
@@ -85,17 +91,24 @@ func (e *engine) reader() {
 }
 
 func (e *engine) readFile(f *fileTask, rb *readerBufs) error {
-	sample := rb.sample
 	fd, err := openNoATime(f.path)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = fd.Close() }()
-	n, err := fd.ReadAt(sample, 0)
+	regions, err := e.dataRegions(f, fd)
+	if err != nil {
+		return err
+	}
+	var sampleOff int64
+	if len(regions) > 0 {
+		sampleOff = int64(regions[0].Off) //nolint:gosec // offsets come from lseek (int64)
+	}
+	n, err := fd.ReadAt(rb.sample, sampleOff)
 	if err != nil && !errors.Is(err, io.EOF) {
 		return err
 	}
-	f.class = classify.Classify(sample[:n])
+	f.class = classify.Classify(rb.sample[:n])
 	params := e.o.Config.Default.Params()
 	if f.class == classify.Compressed {
 		params = e.o.Config.Compressed.Params()
@@ -105,23 +118,49 @@ func (e *engine) readFile(f *fileTask, rb *readerBufs) error {
 		buf = make([]byte, chunker.BufferSize(params.Max))
 		rb.split[params.Max] = buf
 	}
-	sp, err := chunker.NewBuffered(fd, params, buf)
+	h := hash.New()
+	if regions == nil { // not sparse: read to EOF, whatever the size is now
+		_, err = e.chunkRegion(f, fd, params, buf, h)
+	} else {
+		for _, r := range regions {
+			var got uint64
+			sec := io.NewSectionReader(fd, int64(r.Off), int64(r.Len)) //nolint:gosec // as above
+			if got, err = e.chunkRegion(f, sec, params, buf, h); err != nil {
+				break
+			}
+			if got != r.Len {
+				err = errors.New("file shrank during read")
+				break
+			}
+		}
+	}
 	if err != nil {
 		return err
 	}
-	h := hash.New()
+	f.key = h.Key()
+	return nil
+}
+
+// chunkRegion cuts r into chunks and queues them; it returns the bytes read.
+func (e *engine) chunkRegion(f *fileTask, r io.Reader, params chunker.Params, buf []byte, h *hash.Hasher) (uint64, error) {
+	sp, err := chunker.NewBuffered(r, params, buf)
+	if err != nil {
+		return 0, err
+	}
+	var n uint64
 	for {
 		c, err := sp.Next()
 		if errors.Is(err, io.EOF) {
-			break
+			return n, nil
 		}
 		if err != nil {
-			return err
+			return n, err
 		}
 		if e.ctx.Err() != nil {
-			return e.ctx.Err()
+			return n, e.ctx.Err()
 		}
 		_, _ = h.Write(c.Data)
+		n += uint64(len(c.Data))
 		f.read += uint64(len(c.Data))
 		e.budget.acquire(int64(len(c.Data)))
 		j := &chunkJob{file: f, class: f.class, data: append(getBuf(len(c.Data)), c.Data...)}
@@ -129,8 +168,57 @@ func (e *engine) readFile(f *fileTask, rb *readerBufs) error {
 		f.pending.Add(1)
 		e.jobs <- j
 	}
-	f.key = h.Key()
-	return nil
+}
+
+// dataRegions maps the data regions of a sparse file with SEEK_DATA /
+// SEEK_HOLE and records the holes in f (ADR-0007 M-4). It returns nil for
+// a file without holes (fewer allocated blocks than its size is the cheap
+// test), which is then read to EOF.
+func (e *engine) dataRegions(f *fileTask, fd *os.File) ([]format.Extent, error) {
+	if f.size == 0 || f.blocks*512 >= f.size {
+		return nil, nil
+	}
+	var data []format.Extent
+	size, off := f.size, int64(0)
+	for off < size {
+		start, err := unix.Seek(int(fd.Fd()), off, unix.SEEK_DATA) //nolint:gosec // fd fits int
+		if errors.Is(err, unix.ENXIO) {
+			break // only a hole up to EOF
+		}
+		if errors.Is(err, unix.EINVAL) || unsupported(err) {
+			return nil, nil // no hole support: read as plain data
+		}
+		if err != nil {
+			return nil, err
+		}
+		if start >= size {
+			break
+		}
+		end, err := unix.Seek(int(fd.Fd()), start, unix.SEEK_HOLE) //nolint:gosec // as above
+		if err != nil {
+			return nil, err
+		}
+		end = min(end, size)
+		data = append(data, format.Extent{Off: uint64(start), Len: uint64(end - start)}) //nolint:gosec // 0 ≤ start < end
+		off = end
+	}
+	var pos uint64
+	for _, d := range data {
+		if d.Off > pos {
+			f.holes = append(f.holes, format.Extent{Off: pos, Len: d.Off - pos})
+		}
+		pos = d.Off + d.Len
+	}
+	if uint64(size) > pos { //nolint:gosec // size > 0
+		f.holes = append(f.holes, format.Extent{Off: pos, Len: uint64(size) - pos}) //nolint:gosec // as above
+	}
+	if len(f.holes) == 0 {
+		return nil, nil // allocated fewer blocks for another reason (compression, inline data)
+	}
+	if data == nil {
+		data = []format.Extent{} // all hole: nothing to read, but not "read to EOF"
+	}
+	return data, nil
 }
 
 // openNoATime opens read-only without updating atime when permitted (owner

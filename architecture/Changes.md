@@ -26,6 +26,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - ADR-0007: client walker, metadata, cache and restore design (M3).
 - `internal/match`: gitignore-subset path patterns (excludes, ignore files, partial restore, find).
 - `amrta backup`: `--exclude`, `--exclude-file`, `--ignore-file-name` (default `.amrtaignore`), `--exclude-caches`, `--cross-file-systems`; default skips `/proc /sys /dev /run /tmp`; stays on one file system; the repository is never backed up into itself; nested start points override excludes.
+- Backup records xattrs (incl. POSIX ACLs, SELinux labels, capabilities), owner/group names, hardlinks (content once) and sparse-file holes (not read, not stored); warnings (e.g. unreadable xattrs) give exit 1.
 
 - `crypt`: append-style `SealFullTo`, `SealMetaTo`, `SealSharedTo`, `OpenTo`, `OpenSharedTo` (reuse buffers).
 - ADR-0006 (accepted): repository layout, pack format, index keys, crash order, backup pipeline.

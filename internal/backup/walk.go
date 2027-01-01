@@ -286,10 +286,19 @@ func (e *engine) walkEntry(d *dirNode, path, name string, start bool) {
 		sub.done()
 	case format.TypeFile:
 		e.stats.files.Add(1)
+		if st.Nlink > 1 {
+			id, head := e.links.lookup(st.Dev, st.Ino, path)
+			ent.LinkID, ent.LinkHead = id, head
+			if !head { // content lives with the head (ADR-0007 M-3)
+				ent.Size = uint64(st.Size) //nolint:gosec // lstat size of a regular file is ≥ 0
+				d.add(ent)
+				return
+			}
+		}
 		it := d.add(ent)
 		d.hold()
 		select {
-		case e.files <- &fileTask{dir: d, it: it, path: path, size: st.Size}:
+		case e.files <- &fileTask{dir: d, it: it, path: path, size: st.Size, blocks: st.Blocks}:
 		case <-e.ctx.Done():
 			it.failed = true
 			d.done()
@@ -310,8 +319,17 @@ func (e *engine) entryFor(path, name string) (format.Entry, *syscall.Stat_t, err
 		Mode:    st.Mode & 0o7777,
 		UID:     st.Uid,
 		GID:     st.Gid,
+		User:    e.names.user(st.Uid),
+		Group:   e.names.group(st.Gid),
 		MtimeNs: st.Mtim.Nano(),
 		CtimeNs: st.Ctim.Nano(),
+	}
+	if st.Mode&syscall.S_IFMT != syscall.S_IFSOCK {
+		x, err := readXattrs(path)
+		if err != nil {
+			e.entryWarning(path, err) // kept with what could be read
+		}
+		ent.Xattrs = x
 	}
 	if e.o.Atime {
 		ent.AtimeNs = st.Atim.Nano()

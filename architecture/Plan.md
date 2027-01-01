@@ -92,7 +92,8 @@ Steps: M2a append APIs + ADR ✔ · M2b pack + index + repo ✔ · M2c pipeline 
 ## M3 Client walker + metadata — in progress (ADR-0007 accepted 2027-01-01)
 Steps: M3a walker rules · M3b metadata · M3c change-during-read · M3d client cache · M3e restore metadata/partial/modes/dry-run · M3f parallel grouped restore · M3g find/diff · crosscheck
 - [x] M3a default skips, repo/cache auto-exclude, gitignore-subset excludes, `.amrtaignore`, `--exclude-caches`, one-file-system (W-1..W-3); nested start points override excludes/skips/fs boundary (T-151–T-154).
-- [ ] M3b xattrs + ACLs, owner names, hardlinks, sparse, devices (M-1..M-5).
+- [x] M3b backup side: xattrs + ACLs raw, owner names, hardlinks (link ID from head path), sparse via SEEK_DATA/SEEK_HOLE, `Result.Warnings` (M-1..M-4, T-155–T-158). Restore side (incl. devices M-5) in M3e.
+- [ ] Xattr tests skip on `./tmp` (fuseblk, no xattrs): need a run on an xattr-capable fs (CI ext4, or user OK for another local dir).
 - [ ] M3c change-during-read retries, warnings vs errors (C-1, C-2).
 - [ ] M3d client cache (Pebble) + parent snapshot fallback, racy-mtime rule (K-1).
 - [ ] M3e restore: owner/xattrs/devices/hardlinks, `--include/--exclude`, `--skip-existing/--only-changed`, `--dry-run` (R-1..R-3).

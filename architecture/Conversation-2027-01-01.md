@@ -12,3 +12,4 @@
 - User decisions: gitignore-subset excludes (no negation), restore owner by name then numeric, Pebble cache + parent-snapshot fallback, find/diff in M3 (M3g). ADR-0007 accepted.
 - Plan: M3 split into M3a..M3g.
 - M3a done: `internal/match` (gitignore subset), walker rules (default skips, excludes, `.amrtaignore`, CACHEDIR.TAG, one-fs, repo auto-skip), CLI flags. Nested start points override excludes/skips/fs boundary and are recorded in the snapshot. T-151–T-154. make ci green, coverage 89.1 %.
+- M3b (backup side) done: xattrs/ACLs, owner names, hardlinks (link ID = hash of head path, for tree dedup), sparse via SEEK_DATA/HOLE, warnings. T-155–T-158. Xattr test skips locally (./tmp is fuseblk).

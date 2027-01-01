@@ -271,9 +271,12 @@ func (c BackupCmd) Run(g *Globals) error {
 	for _, e := range res.Errors {
 		g.warnf("skipped: %v\n", e)
 	}
+	for _, e := range res.Warnings {
+		g.warnf("warning: %v\n", e)
+	}
 	if g.JSON {
 		if err := g.printJSON(map[string]any{
-			"snapshot": res.Snapshot.String(), "stats": res.Stats, "errors": len(res.Errors),
+			"snapshot": res.Snapshot.String(), "stats": res.Stats, "errors": len(res.Errors), "warnings": len(res.Warnings),
 		}); err != nil {
 			return err
 		}
@@ -282,8 +285,8 @@ func (c BackupCmd) Run(g *Globals) error {
 		g.printf("snapshot %s saved\n%d files, %d dirs, %s read, %d new chunks, %s added, %d errors\n",
 			short(res.Snapshot), s.Files, s.Dirs, human(s.Bytes), s.NewChunks, human(s.NewBytes), s.Errors)
 	}
-	if len(res.Errors) > 0 {
-		return partial(fmt.Errorf("%d entries skipped", len(res.Errors)))
+	if len(res.Errors)+len(res.Warnings) > 0 {
+		return partial(fmt.Errorf("%d entries skipped, %d warnings", len(res.Errors), len(res.Warnings)))
 	}
 	return nil
 }
