@@ -16,6 +16,7 @@ deduplicating or stop opening. Rules:
 | F-4 | Entropy, 64 KiB seeded random (fixed point, ×2^16) | `524114` | `internal/classify` | `TestEntropyGolden` | 0003 |
 | F-5 | Entropy, 64 KiB text sample | `282334` | `internal/classify` | `TestEntropyGolden` | 0003 |
 | F-6 | Deterministic zstd output (level 3): SHA-256 of compressed bytes | `6755b28d8ea0dc6571d0c0f95091fa1024462327ce104821f123613c231e4e5c` | `internal/compress` | `TestGolden` | 0003 |
+| F-14 | Deterministic zstd output (level 1, default since M2e): SHA-256 of compressed bytes | `01e47cce9d26e6e978a3730048cf497f44882a502b62b93771a9bfbe90fab03c` | `internal/compress` | `TestGolden` | 0003 |
 | F-7 | Ed25519 identity public key from fixed master key | `bb6f38ba97d3028a4f012d4d7de519afeb261a7d1c6bd5213957ef6524b7ad5c` | `internal/crypt` | `TestGolden` | 0004 |
 | F-8 | Full-mode block ID of "abc" | `2553e31226c89419fb3b20e5425a857c154dc6253812975ce322f83bb80782d9` | `internal/crypt` | `TestGolden` | 0004 |
 | F-9 | Meta-mode block ID | `c599805f99e5429e20752fbfee7cc38dcbdab4c486a937cd69520a67a290b1d3` | `internal/crypt` | `TestGolden` | 0004 |

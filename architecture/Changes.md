@@ -41,6 +41,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI fuzz job on push/PR: 10 s per target (was 30 s).
 - Tests write temp dirs under `./tmp` (`TMPDIR` set by the Makefile).
 - Coverage gate counts cross-package coverage (`-coverpkg=./internal/...`).
+- `check --read-data-subset=N%`: verify a stable, ID-selected share of chunks (S-10.2).
+- Snapshot arguments accept a local date/time `YYYY-MM-DD[THH:MM[:SS]]` (S-9.3).
+- New repositories use zstd level 1 by default (was 3); existing repositories keep their level (S-3.1, F-14).
 - Performance (M2e): parallel zstd encoders, background pack sealing, async pack writes, index lookups outside the repository lock, reused chunker buffers (`chunker.NewBuffered`).
 - atime not recorded by default (Spec S-1.4, ADR-0006 P-15).
 - Spec S-1.4, S-4.1, S-10.3 aligned with code (crosscheck 2026-12-31-01); new S-0.7.

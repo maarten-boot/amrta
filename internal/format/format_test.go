@@ -215,7 +215,7 @@ func TestConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	c2, err := UnmarshalConfig(b)
-	if err != nil || c2.ZstdLevel != 3 || c2.Default.Params() != c.Default.Params() {
+	if err != nil || c2.ZstdLevel != c.ZstdLevel || c2.ZstdLevel != 1 || c2.Default.Params() != c.Default.Params() {
 		t.Fatalf("round trip: %v %+v", err, c2)
 	}
 	cases := map[string]func(c *Config){

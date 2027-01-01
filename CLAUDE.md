@@ -17,6 +17,8 @@ Rules override global defaults where they differ.
 - `TempFiles.md` — temp files/dirs created, purpose, status.
 - `adr/NNNN-title.md` — architecture decision records (status proposed/accepted/superseded).
 - `DockerImages.md` — docker images and volumes used in development.
+- `Formats.md` — registry of frozen formats/goldens (S-0.7).
+- `Benchmarks.md` — performance runs vs S-20.x, newest first.
 - Keep Spec.md and Plan.md current. After significant changes suggest a crosscheck.
 - At break points: update Handover.md, suggest `/clear`.
 

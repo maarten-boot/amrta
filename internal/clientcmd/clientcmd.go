@@ -80,7 +80,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 		kong.Description("amrta: deduplicating, encrypted backup."),
 		kong.Writers(stdout, stderr),
 		kong.Exit(func(c int) { panic(exitPanic(c)) }),
-		kong.Vars{"version": version.String("amrta")},
+		kong.Vars{"version": version.String("amrta"), "snapshot_help": snapshotHelp},
 		kong.UsageOnError(),
 	)
 	if err != nil {

@@ -15,7 +15,7 @@ Anything library- or platform-dependent in that chain silently loses dedup (not 
   - No floats, no compressor involved: same result on every CPU/OS/Go version. Goldens pin entropy values; CI runs tests on amd64 and arm64.
   - Class values stored on disk: 1 default, 2 compressed, 3 fixed (path rule).
 - Compression (`internal/compress`):
-  - zstd via `github.com/klauspost/compress` (BSD-3), single-threaded encoder, fixed options (no CRC, single segment, 1 MiB window), level 3 default.
+  - zstd via `github.com/klauspost/compress` (BSD-3), single-threaded encoder, fixed options (no CRC, single segment, 1 MiB window), level 3 default (level 1 since M2e, see note).
   - Output kept only if smaller, else stored raw (`None`).
   - Decoding requires the expected plaintext size (from the content key); max 64 MiB; mismatch = error.
   - Golden test pins compressed output; library updates that change it fail CI.
@@ -30,3 +30,9 @@ Anything library- or platform-dependent in that chain silently loses dedup (not 
 Encoder concurrency raised from 1 to GOMAXPROCS: it only bounds how many `EncodeAll` calls run in
 parallel; each call is single-goroutine, so output is unchanged (golden F-6 and
 `TestConcurrentDeterministic`). With 1, all backup workers serialised on one encoder.
+
+## Note (M2e, 2027-01-01): default level 1
+User decision after the M2e benchmark: new repositories default to zstd level 1 (klauspost
+`SpeedFastest`) instead of 3; level stays per repository in the config, so existing repositories
+are unchanged. Both levels are pinned by goldens (F-6 level 3, F-14 level 1). Shared-mode dedup
+works only between repositories using the same level.

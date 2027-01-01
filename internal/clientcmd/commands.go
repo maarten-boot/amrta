@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -334,21 +335,59 @@ func ownSnapshots(r *repo.Repo, k *crypt.Keys) ([]index.SnapshotRef, error) {
 	return r.Snapshots(&id)
 }
 
-// resolveSnapshot accepts "latest" or a unique hex prefix (≥ 4 digits).
+// snapshotHelp describes the snapshot argument forms (S-9.3).
+const snapshotHelp = "Snapshot: 'latest', ID prefix (≥ 4 hex digits), or local date/time YYYY-MM-DD[THH:MM[:SS]] (newest snapshot at or before it; a date alone means end of that day)."
+
+// dateLayouts are accepted snapshot date forms, local time.
+var dateLayouts = []struct {
+	layout string
+	span   time.Duration // end of the period the form names
+}{
+	{"2006-01-02T15:04:05", time.Second},
+	{"2006-01-02T15:04", time.Minute},
+	{"2006-01-02", 24 * time.Hour},
+}
+
+// resolveSnapshot accepts "latest", a unique hex prefix (≥ 4 digits) or a
+// date/time (S-9.3).
 func resolveSnapshot(r *repo.Repo, k *crypt.Keys, spec string) (crypt.BlockID, error) {
 	refs, err := ownSnapshots(r, k)
 	if err != nil {
 		return crypt.BlockID{}, err
 	}
+	return pickSnapshot(refs, spec, time.Local)
+}
+
+// pickSnapshot resolves spec against refs (oldest first).
+func pickSnapshot(refs []index.SnapshotRef, spec string, loc *time.Location) (crypt.BlockID, error) {
 	if len(refs) == 0 {
 		return crypt.BlockID{}, errors.New("no snapshots for this client")
 	}
 	if spec == "latest" {
 		return refs[len(refs)-1].ID, nil
 	}
+	if strings.Contains(spec, "-") {
+		for _, d := range dateLayouts {
+			t, err := time.ParseInLocation(d.layout, spec, loc)
+			if err != nil {
+				continue
+			}
+			end := t.Add(d.span).UnixNano() // exclusive
+			if d.span == 24*time.Hour {
+				end = t.AddDate(0, 0, 1).UnixNano() // DST-safe day end
+			}
+			for i := len(refs) - 1; i >= 0; i-- {
+				if refs[i].TimeNs < end {
+					return refs[i].ID, nil
+				}
+			}
+			return crypt.BlockID{}, fmt.Errorf("no snapshot at or before %s", spec)
+		}
+		return crypt.BlockID{}, usage("snapshot %q: date must be YYYY-MM-DD[THH:MM[:SS]]", spec)
+	}
 	spec = strings.ToLower(spec)
 	if len(spec) < 4 {
-		return crypt.BlockID{}, usage("snapshot %q: give 'latest' or at least 4 hex digits", spec)
+		return crypt.BlockID{}, usage("snapshot %q: give 'latest', a date, or at least 4 hex digits", spec)
 	}
 	var found []crypt.BlockID
 	for _, ref := range refs {
@@ -367,7 +406,7 @@ func resolveSnapshot(r *repo.Repo, k *crypt.Keys, spec string) (crypt.BlockID, e
 
 // LsCmd lists snapshot entries.
 type LsCmd struct {
-	Snapshot string `arg:"" help:"Snapshot ID prefix or 'latest'."`
+	Snapshot string `arg:"" help:"${snapshot_help}"`
 	Path     string `arg:"" optional:"" default:"/" help:"Directory or file inside the snapshot."`
 }
 
@@ -436,7 +475,7 @@ func modeString(e format.Entry) string {
 
 // RestoreCmd restores a snapshot.
 type RestoreCmd struct {
-	Snapshot  string `arg:"" help:"Snapshot ID prefix or 'latest'."`
+	Snapshot  string `arg:"" help:"${snapshot_help}"`
 	Target    string `required:"" short:"t" type:"path" help:"Directory to restore into (absolute paths are recreated below it)."`
 	Overwrite bool   `help:"Replace existing files."`
 }
@@ -481,8 +520,9 @@ func report(g *Globals, verb string, res *restore.Result) error {
 
 // CheckCmd checks the repository.
 type CheckCmd struct {
-	ReadData bool   `help:"Also decrypt and verify every block of this client's snapshots (needs the key)."`
-	Snapshot string `arg:"" optional:"" help:"With --read-data: only this snapshot (ID prefix or 'latest')."`
+	ReadData       bool   `help:"Also decrypt and verify every block of this client's snapshots (needs the key)."`
+	ReadDataSubset string `placeholder:"N%" help:"With --read-data: check only about N% of chunks, chosen by block ID (same chunks each run)."`
+	Snapshot       string `arg:"" optional:"" help:"With --read-data: only this snapshot. ${snapshot_help}"`
 }
 
 // Run implements check.
@@ -501,6 +541,13 @@ func (c CheckCmd) Run(g *Globals) error {
 	}
 	g.printf("checked %d packs, %d blocks: %d problems\n", rep.Packs, rep.Blocks, len(rep.Problems))
 	failed := !rep.OK()
+	subset, err := parsePercent(c.ReadDataSubset)
+	if err != nil {
+		return err
+	}
+	if c.ReadDataSubset != "" && !c.ReadData {
+		return usage("--read-data-subset needs --read-data")
+	}
 	if c.ReadData {
 		k, err := g.keys()
 		if err != nil {
@@ -524,7 +571,7 @@ func (c CheckCmd) Run(g *Globals) error {
 			}
 		}
 		for _, id := range ids {
-			res, err := restore.Verify(context.Background(), r, id, restore.Options{Keys: k})
+			res, err := restore.Verify(context.Background(), r, id, restore.Options{Keys: k, Subset: subset})
 			if err != nil {
 				g.warnf("snapshot %s: %v\n", short(id), err)
 				failed = true
@@ -543,4 +590,16 @@ func (c CheckCmd) Run(g *Globals) error {
 		return &exitError{code: exitcode.Error, err: errors.New("check found problems")}
 	}
 	return nil
+}
+
+// parsePercent parses "N%" or "N" with 1 ≤ N ≤ 100; "" is 0 (all).
+func parsePercent(s string) (int, error) {
+	if s == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(strings.TrimSuffix(s, "%"))
+	if err != nil || n < 1 || n > 100 {
+		return 0, usage("percentage %q: give 1%%..100%%", s)
+	}
+	return n, nil
 }

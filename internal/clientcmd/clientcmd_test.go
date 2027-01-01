@@ -10,8 +10,11 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/maarten-boot/amrta/internal/crypt"
 	"github.com/maarten-boot/amrta/internal/exitcode"
+	"github.com/maarten-boot/amrta/internal/index"
 )
 
 type env struct {
@@ -113,6 +116,11 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("check output:\n%s", out)
 	}
 	e.run(exitcode.OK, "check", "--read-data", "latest")
+	e.run(exitcode.OK, "check", "--read-data", "--read-data-subset=10%", time.Now().Format("2006-01-02"))
+	e.run(exitcode.Usage, "check", "--read-data-subset=10%")
+	e.run(exitcode.Usage, "check", "--read-data", "--read-data-subset=0")
+	e.run(exitcode.Error, "ls", "2000-01-01")
+	e.run(exitcode.Usage, "ls", "2000-1-1")
 	e.run(exitcode.Usage, "check", "latest")
 
 	// Key management.
@@ -223,5 +231,50 @@ func TestHelpers(t *testing.T) {
 	g := &Globals{}
 	if p, err := g.keyPath(); err != nil || p != filepath.Join(d, "amrta", "key") {
 		t.Fatalf("keyPath = %q %v", p, err)
+	}
+}
+
+// T-147 → S-9.3: snapshot by latest, ID prefix or date/time.
+func TestPickSnapshot(t *testing.T) {
+	loc := time.FixedZone("x", 3600)
+	at := func(s string) int64 {
+		tm, err := time.ParseInLocation("2006-01-02T15:04:05", s, loc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tm.UnixNano()
+	}
+	refs := []index.SnapshotRef{
+		{ID: crypt.BlockID{0xaa, 1}, TimeNs: at("2026-12-30T10:00:00")},
+		{ID: crypt.BlockID{0xbb, 2}, TimeNs: at("2026-12-31T09:30:00")},
+		{ID: crypt.BlockID{0xbb, 3}, TimeNs: at("2026-12-31T23:59:59")},
+	}
+	for spec, want := range map[string]byte{
+		"latest": 3, "aa01": 1, "BB03": 3,
+		"2026-12-30": 1, "2026-12-31": 3, "2027-05-01": 3,
+		"2026-12-31T09:29": 1, "2026-12-31T09:30": 2, "2026-12-31T09:30:00": 2, "2026-12-31T12:00": 2,
+	} {
+		id, err := pickSnapshot(refs, spec, loc)
+		if err != nil || id[1] != want {
+			t.Errorf("%q: %x %v, want #%d", spec, id[:2], err, want)
+		}
+	}
+	for _, spec := range []string{"2026-12-29", "bb", "bb0", "bb00", "2026-13-01", "31-12-2026", "cc00"} {
+		if _, err := pickSnapshot(refs, spec, loc); err == nil {
+			t.Errorf("%q accepted", spec)
+		}
+	}
+	if _, err := pickSnapshot(nil, "latest", loc); err == nil {
+		t.Error("empty list accepted")
+	}
+	for s, want := range map[string]int{"": 0, "5%": 5, "100": 100} {
+		if n, err := parsePercent(s); err != nil || n != want {
+			t.Errorf("parsePercent(%q) = %d %v", s, n, err)
+		}
+	}
+	for _, s := range []string{"0%", "101%", "x%", "-1"} {
+		if _, err := parsePercent(s); err == nil {
+			t.Errorf("parsePercent(%q) accepted", s)
+		}
 	}
 }

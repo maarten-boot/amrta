@@ -82,9 +82,11 @@ Steps: M2a append APIs + ADR ✔ · M2b pack + index + repo ✔ · M2c pipeline 
 - [x] M2d `internal/clientcmd` (kong v1.17.0, x/term v0.49.0): `init`, `key init|show|add-passphrase|recover`, `backup [--shared --tag --hostname --atime]`, `snapshots`, `ls`, `restore [--overwrite]`, `check [--read-data] [snapshot]`; `--repo/--key-file/--password-file` + env vars; `--json`; exit codes 0/1/2/3; SIGINT/SIGTERM cancel (T-139, T-101). README quick start.
 - [ ] Later: restore into existing dirs with skip/changed modes (S-9.5, M3); `forget` (M6); `find`/`diff`/`stats` (S-9.6, M3+); TOML config (M7).
 - [x] M2e benchmark + profiling (`architecture/Benchmarks.md`): zstd encoder concurrency, background sealer, async pack writes, index lookups off the lock, reused chunker buffers. 63 → ≈ 170 MiB/s projected (4 cores, mixed data, loaded host).
-- [ ] **Decide**: S-20.4 levers — repo zstd level 1 vs 3 default; file key from already-hashed data (format change); re-run on idle host.
+- [x] S-20.4 decision: zstd level 1 default for new repos (user, 2027-01-01) → ≈ 190 MiB/s projected.
+- [ ] Re-run benchmark on an idle host to confirm S-20.4. Single-pass file key (format change, ADR) only if still short.
 - [x] M2e crosscheck (end of M2): Crosscheck-2026-12-31-02 — all tests pass; mismatches M-1..M-6 await user OK.
-- [ ] M-1 S-9.3 snapshot by date · M-2 S-10.2 read-data subset · M-3 restore grouped by pack (ADR P-12) · M-4 CLAUDE.md lists Benchmarks.md · M-5 trace TestString/benchmarks · M-6 S-20.4 decision.
+- [x] Crosscheck fixes M-1 snapshot by date · M-2 `--read-data-subset` · M-3 ADR P-12 text (grouping → M3) · M-4 CLAUDE.md lists Formats.md + Benchmarks.md · M-5 T-147..T-150, S-0.8 · M-6 zstd level 1.
+- [ ] M3: restore chunk fetch grouped by pack and offset (ADR-0006 P-12), with parallel restore.
 - Proves format before network.
 
 ## M3 Client walker + metadata

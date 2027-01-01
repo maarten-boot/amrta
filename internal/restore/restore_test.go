@@ -189,3 +189,46 @@ func TestHelpers(t *testing.T) {
 		t.Fatal("target below a file accepted")
 	}
 }
+
+// T-148 → S-10.2: verify subset checks only selected chunks, the same ones
+// each run, and skips the file key when chunks were left out.
+func TestVerifySubset(t *testing.T) {
+	m := mem{}
+	var chunks []format.ChunkRef
+	var all []byte
+	for i := range 200 {
+		d := []byte{byte(i), byte(i >> 8), 'x', 'y'}
+		chunks = append(chunks, m.chunk(d))
+		all = append(all, d...)
+	}
+	// Corrupt the file key: a full verify must fail, a partial one must not.
+	bad := hash.Sum(all)
+	bad.SHA256[0] ^= 1
+	snap := m.snapshot(t, []format.Entry{{
+		Name: []byte("f"), Type: format.TypeFile, Mode: 0o600, Class: classify.Default,
+		Size: uint64(len(all)), FileKey: bad, Chunks: chunks,
+	}})
+	full, err := Verify(context.Background(), m, snap, Options{Keys: keys})
+	if err != nil || len(full.Errors) != 1 || full.Bytes != uint64(len(all)) {
+		t.Fatalf("full verify: %v %+v", err, full)
+	}
+	var first uint64
+	for range 2 {
+		res, err := Verify(context.Background(), m, snap, Options{Keys: keys, Subset: 10})
+		if err != nil || len(res.Errors) != 0 {
+			t.Fatalf("subset verify: %v %v", err, res.Errors)
+		}
+		if res.Bytes == 0 || res.Bytes >= full.Bytes/4 {
+			t.Fatalf("subset verified %d of %d bytes", res.Bytes, full.Bytes)
+		}
+		if first != 0 && res.Bytes != first {
+			t.Fatal("subset differs between runs")
+		}
+		first = res.Bytes
+	}
+	for _, s := range []int{0, 100, 150} {
+		if res, _ := Verify(context.Background(), m, snap, Options{Keys: keys, Subset: s}); res.Bytes != full.Bytes {
+			t.Fatalf("subset %d is not all", s)
+		}
+	}
+}

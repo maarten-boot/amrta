@@ -41,10 +41,11 @@ bin/amrta snapshots                 # this client's snapshots
 bin/amrta ls latest /home/me/docs   # entries below a path
 bin/amrta restore latest --target /tmp/restore   # absolute paths recreated below target
 bin/amrta check --read-data         # repository check + decrypt/verify every block
+bin/amrta check --read-data --read-data-subset=5% 2026-12-31   # 5% of chunks, snapshot of that day
 bin/amrta key add-passphrase        # key show | key recover --recovery-key-file F
 ```
 
-Snapshots are named by `latest` or a hex prefix (≥ 4 digits). `--json` gives machine-readable output.
+Snapshots are named by `latest`, a hex prefix (≥ 4 digits) or a local date/time `YYYY-MM-DD[THH:MM[:SS]]` (newest snapshot at or before it). `--json` gives machine-readable output.
 Exit codes: 0 ok, 1 partial (some entries skipped), 2 error, 3 usage.
 One process at a time per repository.
 

@@ -1,19 +1,18 @@
-# Handover — 2026-12-31 (end of M2)
+# Handover — 2027-01-01 (end of M2, crosscheck fixes applied)
 
 ## State
 - M2 done (local end-to-end): pack/index/repo, backup pipeline, restore/verify, kong CLI, perf pass.
-- Last commits (local, not pushed): f1dbf66 (M2e perf), plus crosscheck docs commit.
-- Crosscheck-2026-12-31-02: 107/107 tests pass, `make ci` green, coverage 88.6 %.
+- Pushed up to 77d2f26. Local, not pushed: crosscheck fixes commit (date pick, read-data subset, zstd level 1, docs).
+- `make ci` green, coverage 88.8 %, 14 goldens.
 
 ## Waiting on user
 - Push.
-- OK on crosscheck mismatches M-1..M-6 (architecture/Crosscheck-2026-12-31-02.md §2).
-- Decision S-20.4 levers: zstd level 1 vs 3 default; single-pass file key (format change → ADR).
+- S-20.4 confirmation on an idle host (≈ 190 MiB/s projected with level 1).
 - GitHub settings: private vulnerability reporting, branch protection.
 - Open questions O-2, O-3, O-4 before M4/M5.
 
 ## Next
-- M3 (walker rules, xattrs/ACLs, hardlinks, sparse, client cache, restore modes, parallel restore) incl. accepted M-items.
+- M3 (walker rules, xattrs/ACLs, hardlinks, sparse, client cache, restore modes, parallel restore incl. grouped chunk fetch, ADR-0006 P-12).
 
 ## Run / test
 - `make ci` (exports TMPDIR=./tmp, -p=2). Manual: `TMPDIR=$PWD/tmp go test -race ./internal/...`.

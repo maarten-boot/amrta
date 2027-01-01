@@ -23,6 +23,7 @@ Terms:
 - S-0.4 GUI/TUI: contrast raisable interactively and via config file; presets AA 4.5, AAA 7, Max 21, custom ratio.
 - S-0.5 Temp files only under `./tmp/` (git-ignored), tracked in TempFiles.md, cleaned when unused.
 - S-0.6 Docker images/volumes tracked in DockerImages.md, reviewed at each release.
+- S-0.8 Every binary prints version, commit, build time, Go version and platform (`--version`).
 - S-0.7 Every frozen on-disk/wire encoding (golden) listed in `architecture/Formats.md` with the test that pins it; changing one needs a new format version.
 
 ## S-1 Tree walk and metadata (client)
@@ -51,7 +52,7 @@ Terms:
 - S-2.7 Empty files: no chunks. Small files (< min chunk) one chunk.
 
 ## S-3 Compression
-- S-3.1 zstd, configurable level (default 3).
+- S-3.1 zstd, configurable level per repository (default 1 since M2e, speed; stored in repo config, so existing repositories keep theirs).
 - S-3.2 Skipped for class `compressed`; also skipped per chunk if output not smaller.
 - S-3.3 Order: compress → encrypt. Always.
 - S-3.4 zstd level and encoder settings fixed per repository (recorded in repo config); shared-mode chunks must be compressed with the repo settings. A compressor change that alters output needs an explicit decision (dedup with older data lost, data stays readable). (ADR-0003)
@@ -103,14 +104,14 @@ Terms:
 ## S-9 Restore
 - S-9.1 Full snapshot restore to target dir (or `/` with confirmation).
 - S-9.2 Partial restore: files/dirs by path/glob.
-- S-9.3 Pick snapshot by id, date, or "latest".
+- S-9.3 Pick snapshot by id (hex prefix ≥ 4 digits), date (`YYYY-MM-DD[THH:MM[:SS]]`, local time: newest snapshot at or before; a date alone = end of that day), or "latest".
 - S-9.4 Restore metadata: owner (when root), mode, times, xattrs, ACLs, hardlinks, sparse.
 - S-9.5 Options: overwrite / skip existing / restore only changed; dry-run.
 - S-9.6 `ls` / `find` / `diff` between snapshots without restoring.
 
 ## S-10 Integrity and verification
 - S-10.1 `check` (server): index ↔ packs consistency, ciphertext IDs for shared blocks.
-- S-10.2 `check --read-data` (client): download, decrypt, verify sample % or all.
+- S-10.2 `check --read-data` (client): download, decrypt, verify all, or `--read-data-subset=N%` of chunks chosen by block ID (same chunks each run); file keys checked only for fully selected files.
 - S-10.3 Every object carries a format version and is integrity-checked: encrypted envelopes by version header + AEAD tag; plain objects (repo config, ref list) by a per-blob BLAKE3 checksum in the pack/index (M2).
 - S-10.4 Metadata objects (file records, trees, snapshots) encoded as deterministic CBOR (RFC 8949 core deterministic encoding). (O-9)
 

@@ -74,11 +74,16 @@ func TestIncompressible(t *testing.T) {
 // If this fails after a library update, cross-client dedup with data
 // written by older versions breaks: decide explicitly before updating.
 func TestGolden(t *testing.T) {
-	c := mustComp(t, DefaultLevel)
-	enc, alg := c.Compress(nil, text(256<<10))
-	sum := sha256.Sum256(enc)
-	if got := hex.EncodeToString(sum[:]); alg != Zstd || got != "6755b28d8ea0dc6571d0c0f95091fa1024462327ce104821f123613c231e4e5c" {
-		t.Fatalf("compressed output changed: alg %v sha256 %s (len %d)", alg, got, len(enc))
+	for level, want := range map[int]string{
+		1: "01e47cce9d26e6e978a3730048cf497f44882a502b62b93771a9bfbe90fab03c",
+		3: "6755b28d8ea0dc6571d0c0f95091fa1024462327ce104821f123613c231e4e5c",
+	} {
+		c := mustComp(t, level)
+		enc, alg := c.Compress(nil, text(256<<10))
+		sum := sha256.Sum256(enc)
+		if got := hex.EncodeToString(sum[:]); alg != Zstd || got != want {
+			t.Errorf("level %d: compressed output changed: alg %v sha256 %s (len %d)", level, alg, got, len(enc))
+		}
 	}
 }
 

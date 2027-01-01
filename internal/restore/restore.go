@@ -8,6 +8,7 @@ package restore
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -37,6 +38,20 @@ type Options struct {
 	Keys        *crypt.Keys
 	GroupSecret []byte // for shared chunks with group 0 (ADR-0004 A-3)
 	Overwrite   bool   // replace existing files (default: refuse)
+	// Subset is for Verify: check only chunks whose ID falls in this
+	// percentage (1..99; 0 or ≥ 100 = all). Selection is by block ID, so
+	// repeated runs check the same chunks and shared chunks are picked
+	// once. Trees and metadata are always checked; the file key only for
+	// files whose chunks were all selected (S-10.2).
+	Subset int
+}
+
+// selected reports whether chunk id is in the verify subset.
+func (o *Options) selected(id crypt.BlockID) bool {
+	if o.Subset <= 0 || o.Subset >= 100 {
+		return true
+	}
+	return binary.BigEndian.Uint64(id[:8])%100 < uint64(o.Subset)
 }
 
 // EntryError is one entry that failed.
@@ -281,10 +296,16 @@ func (r *runner) file(ent *format.Entry, p string) error {
 	fh := hash.New()
 	var off uint64
 	holes := ent.Holes
+	whole := true
 	for _, c := range ent.Chunks {
 		for len(holes) > 0 && holes[0].Off == off {
 			off += holes[0].Len
 			holes = holes[1:]
+		}
+		if !r.write && !r.o.selected(c.ID) {
+			whole = false
+			off += c.Key.Len
+			continue
 		}
 		data, err := r.chunk(c)
 		if err != nil {
@@ -300,7 +321,7 @@ func (r *runner) file(ent *format.Entry, p string) error {
 		off += uint64(len(data))
 		r.res.Bytes += uint64(len(data))
 	}
-	if fh.Key() != ent.FileKey && (len(ent.Chunks) != 0 || !ent.FileKey.IsZero()) {
+	if whole && fh.Key() != ent.FileKey && (len(ent.Chunks) != 0 || !ent.FileKey.IsZero()) {
 		return fmt.Errorf("%w: file key mismatch", ErrIntegrity)
 	}
 	if f != nil {

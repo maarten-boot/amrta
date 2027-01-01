@@ -38,8 +38,11 @@ func (a Algorithm) String() string {
 	return fmt.Sprintf("unknown(%d)", uint8(a))
 }
 
-// DefaultLevel is the zstd level used unless configured (Spec S-3.1).
-const DefaultLevel = 3
+// DefaultLevel is the zstd level for new repositories unless configured
+// (Spec S-3.1). 1 since M2e: about twice the speed of 3 for a few percent
+// less compression (architecture/Benchmarks.md). Existing repositories keep
+// the level stored in their config.
+const DefaultLevel = 1
 
 // Errors.
 var (

@@ -2,6 +2,17 @@
 
 Results of performance runs against Spec S-20.4 / S-20.6. Newest first.
 
+## 2027-01-01 — zstd level 1 default (user decision)
+
+Same host, dataset and binary path as below; host again loaded (load average 7.5).
+| zstd level | wall | user + sys | MiB per CPU-s | 4-core projection | repo size |
+|-----------|------|------------|---------------|-------------------|-----------|
+| 3 (M2e) | 14.2 s | 28.4 s | 40 | ≈ 160 MiB/s | 777 MiB added |
+| 1 | 15.2 s | 24.1 s | 47 | ≈ 190 MiB/s | 797 MiB added (+2.6 %) |
+
+Wall time is not comparable under this load; CPU time drops 15 %. S-20.4 (200 MB/s = 191 MiB/s)
+is at the limit by projection; confirm on an idle host.
+
 ## 2026-12-31 — M2e first backup (local repo)
 
 **Host**: VM, 6 vCPU (i7-1185G7), 15 GiB RAM, virtiofs share (dd 1 GiB + fsync: 584 MB/s).
