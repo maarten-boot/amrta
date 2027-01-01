@@ -2,6 +2,11 @@
 
 Results of performance runs against Spec S-20.4 / S-20.6. Newest first.
 
+## 2027-01-01 — I-4 cache prune scan
+
+`BenchmarkPrune`: full scan of 100 000 entries (4 chunk refs each), none deleted: 106, 114, 107 ms.
+≈ 1.1 s per 1 M entries per run, against ≈ 75 s for an incremental 1 M-file run (M3d): ≈ 1.5 %.
+
 ## 2027-01-01 — I-3 batched Missing
 
 `BenchmarkBackup`, 3 runs each, loaded host. Old (per-chunk `Missing`): 490, 485, 226 MB/s (the last one

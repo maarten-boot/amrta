@@ -155,6 +155,7 @@ All pending until code exists.
 - T-177 → S-9.6 — CLI `find` (all snapshots, `-s`, `--json`), `diff` (text summary, `--json`), errors — `TestFindDiff` (clientcmd) — **pass**
 - T-178 → S-9.1 — restore into `/`: usage error without `--yes` and without a terminal; dry run allowed; prompt accepts only "yes" — `TestRestoreRootConfirm` (clientcmd) — **pass**
 - T-179 → S-5.3 — backup dedup check batched: many chunks per `Missing` call, each distinct ID asked once per run, duplicates in a batch stored once; batch size 1 still correct — `TestMissingBatched` (backup) — **pass**
+- T-180 → S-5.1 — cache prune: entries outside the current roots survive `KeepRuns` unseen runs (also across reopen), then go; undecodable entries go at the next prune; scan cost `BenchmarkPrune` — `TestPruneOld`, `BenchmarkPrune` (cache) — **pass**
 - T-111 → S-20.6 — client RSS < 512 MiB for 10 M files — bench
 - T-113 → S-20.10 — go-licenses: no GPL/AGPL/unknown deps; SPDX header in every .go file — `make licenses`, `scripts/check-spdx.sh` — **pass** (local)
 - T-115 → S-20.8 — core (`internal/...`) coverage ≥ 85 % — `scripts/check-coverage.sh`, CI — **pass**

@@ -3,6 +3,7 @@
 package cache
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/cockroachdb/pebble/v2"
 
 	"github.com/maarten-boot/amrta/internal/classify"
+	"github.com/maarten-boot/amrta/internal/format"
 	"github.com/maarten-boot/amrta/internal/hash"
 )
 
@@ -112,5 +114,79 @@ func TestOpenError(t *testing.T) {
 	}
 	if _, err := Open(filepath.Join(f, "sub")); err == nil {
 		t.Error("opened below a file")
+	}
+}
+
+// T-180 → S-5.1: entries outside the current roots survive KeepRuns unseen
+// runs, then go; undecodable entries go at the next prune.
+func TestPruneOld(t *testing.T) {
+	old := KeepRuns
+	KeepRuns = 3
+	t.Cleanup(func() { KeepRuns = old })
+	dir := filepath.Join(t.TempDir(), "c")
+	c := open(t, dir)
+	put := func(p string) {
+		t.Helper()
+		if err := c.Put(p, &Entry{Size: 1, FileKey: hash.Sum([]byte(p))}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("/old/f")
+	if _, err := c.Prune([]string{"/old"}); err != nil { // run 1
+		t.Fatal(err)
+	}
+	if err := c.db.Set(key("/junk"), []byte{0xff, 0x00}, pebble.Sync); err != nil {
+		t.Fatal(err)
+	}
+	for run := 2; run <= 5; run++ {
+		if run == 3 { // the generation survives a reopen
+			if err := c.Close(); err != nil {
+				t.Fatal(err)
+			}
+			c = open(t, dir)
+		}
+		put("/new/g")
+		n, err := c.Prune([]string{"/new"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := map[int]int{2: 1, 5: 1}[run] // junk at run 2, /old/f at run 5
+		if n != want {
+			t.Errorf("run %d: pruned %d, want %d", run, n, want)
+		}
+		if got := c.Lookup("/old/f") != nil; got != (run < 5) {
+			t.Errorf("run %d: /old/f present=%v", run, got)
+		}
+		if c.Lookup("/new/g") == nil {
+			t.Errorf("run %d: current entry pruned", run)
+		}
+	}
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// BenchmarkPrune scans 100 000 entries, half below the root.
+func BenchmarkPrune(b *testing.B) {
+	c, err := Open(filepath.Join(b.TempDir(), "c"))
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer func() { _ = c.Close() }()
+	ch := make([]format.ChunkRef, 4)
+	for i := range 100_000 {
+		p := fmt.Sprintf("/%c/d%03d/f%05d", "ab"[i%2], i%1000, i)
+		if err := c.Put(p, &Entry{Size: 1, Chunks: ch}); err != nil {
+			b.Fatal(err)
+		}
+	}
+	if err := c.Flush(); err != nil {
+		b.Fatal(err)
+	}
+	for b.Loop() {
+		c.gen = 1 // the Put generation: every entry current, measure the scan
+		if n, err := c.Prune([]string{"/a"}); err != nil || n != 0 {
+			b.Fatal(n, err)
+		}
 	}
 }

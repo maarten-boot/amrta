@@ -14,8 +14,9 @@
 
 ## Waiting on user
 - Push (crosscheck docs + fixes commits).
-- Pick from suggestions I-1, I-2, I-4..I-7 (Crosscheck-2027-01-01-01 §5, Plan.md). I-3 done (batched
-  `Missing` in backup workers, T-179).
+- Pick from suggestions I-1, I-2, I-5..I-7 (Crosscheck-2027-01-01-01 §5, Plan.md). I-3 done (batched
+  `Missing` in backup workers, T-179). I-4 done (cache entries outside roots pruned after 30
+  unseen runs, T-180).
 - Xattr tests (T-155, T-169) skip locally (`./tmp` fuseblk); they ran on CI (coverage evidence).
 - Still open from M2: S-20.4 idle-host benchmark, GitHub settings, O-2/O-3/O-4.
 - Root-only paths (chown, mknod, `trusted.*`) tested only with faked euid; decide: CI container

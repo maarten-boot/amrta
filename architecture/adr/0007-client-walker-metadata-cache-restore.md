@@ -103,6 +103,9 @@ xattrs, changed during read). Both → exit 1.
 - Racy mtime: an entry is not written when mtime ≥ backup start − 1 s (file may change again
   within the same timestamp tick).
 - Updated as files finish; entries for paths not seen are pruned after a successful run.
+  Entries outside the run's start points are pruned once unseen for 30 runs (`cache.KeepRuns`,
+  Crosscheck I-4): a start point no longer backed up leaves nothing behind. One scan of all
+  entries per run, ≈ 1.1 s per 1 M entries.
 - Cache loss (S-5.2): on miss, look the path up in the **parent snapshot** (newest snapshot of
   this host whose paths cover the start point) and accept size + mtime + ctime equal (no
   inode there). Parent trees loaded lazily, per dir.

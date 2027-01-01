@@ -193,42 +193,49 @@ func (c *Cache) Flush() error {
 	return c.flushLocked()
 }
 
-// Prune deletes the entries at or below each of roots that this run did not
-// Put, then records the run. Call it only after a complete run over roots.
+// KeepRuns is how many runs an entry outside the current roots survives
+// without being seen: start points no longer backed up leave no cache
+// entries behind forever (Crosscheck I-4).
+var KeepRuns uint64 = 30
+
+// genOnly decodes just the generation of an entry.
+type genOnly struct {
+	Gen uint64 `cbor:"6,keyasint"`
+}
+
+// Prune records the run and deletes stale entries: those at or below one of
+// roots that this run did not Put, and elsewhere those not seen for
+// KeepRuns runs. Undecodable entries go too. Call it only after a complete
+// run over roots; it returns the number deleted.
 func (c *Cache) Prune(roots []string) (int, error) {
 	if err := c.Flush(); err != nil {
 		return 0, err
 	}
 	b := c.db.NewBatch()
 	defer func() { _ = b.Close() }()
+	it, err := c.db.NewIter(&pebble.IterOptions{LowerBound: []byte{pathPrefix}, UpperBound: []byte{pathPrefix + 1}})
+	if err != nil {
+		return 0, fmt.Errorf("cache: %w", err)
+	}
 	n := 0
-	for _, root := range roots {
-		lo, hi := key(root), key(root+"0") // '0' follows '/'
-		if root == "/" {
-			hi = []byte{pathPrefix + 1}
-		}
-		it, err := c.db.NewIter(&pebble.IterOptions{LowerBound: lo, UpperBound: hi})
-		if err != nil {
-			return 0, fmt.Errorf("cache: %w", err)
-		}
-		for ok := it.First(); ok; ok = it.Next() {
-			p := string(it.Key()[1:])
-			if root != "/" && p != root && !bytesHasDirPrefix(p, root) {
+	for ok := it.First(); ok; ok = it.Next() {
+		var e genOnly
+		if cbor.Unmarshal(it.Value(), &e) == nil {
+			if e.Gen == c.gen {
 				continue
 			}
-			var e Entry
-			if cbor.Unmarshal(it.Value(), &e) == nil && e.Gen == c.gen {
+			if !below(string(it.Key()[1:]), roots) && e.Gen+KeepRuns >= c.gen {
 				continue
 			}
-			if err := b.Delete(it.Key(), nil); err != nil {
-				_ = it.Close()
-				return 0, fmt.Errorf("cache: %w", err)
-			}
-			n++
 		}
-		if err := it.Close(); err != nil {
+		if err := b.Delete(it.Key(), nil); err != nil {
+			_ = it.Close()
 			return 0, fmt.Errorf("cache: %w", err)
 		}
+		n++
+	}
+	if err := it.Close(); err != nil {
+		return 0, fmt.Errorf("cache: %w", err)
 	}
 	var g [8]byte
 	binary.BigEndian.PutUint64(g[:], c.gen)
@@ -242,6 +249,16 @@ func (c *Cache) Prune(roots []string) (int, error) {
 	c.gen++ // a later run on the same open cache is a new generation
 	c.mu.Unlock()
 	return n, nil
+}
+
+// below reports whether p is one of roots or inside one.
+func below(p string, roots []string) bool {
+	for _, r := range roots {
+		if r == "/" || p == r || bytesHasDirPrefix(p, r) {
+			return true
+		}
+	}
+	return false
 }
 
 func bytesHasDirPrefix(p, dir string) bool {
