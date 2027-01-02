@@ -24,3 +24,5 @@ Root: `./tmp/` (project root, git-ignored)
 | ./tmp/m1gen/ | 1 M-file tree generator (own go.mod; source in Benchmarks.md description) | 2027-01-02 | removed |
 | ./tmp/m1/ | first try of the 1 M tree: virtiofs host ran out of fds at ≈ 660 k files | 2027-01-02 | removed |
 | ~/amrta-m1/ | I-7 1 M-file benchmark on local ext4 (user OK, outside ./tmp): tree, repo, key, cache, binary, logs | 2027-01-02 | removed (rebuild < 1 min) |
+| ./tmp/_memprof/ | S-20.6 heap harness (`main.go`), tree generator (`gen/`), RefList size probe (`rl/`), heap profiles (`out/`) | 2027-01-02 | kept for re-check after the fix |
+| ~/amrta-m1/ (again) | 1 M-file tree + repo + cache for heap profiling (same place as I-7) | 2027-01-02 | removed |

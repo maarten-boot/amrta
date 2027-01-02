@@ -103,7 +103,13 @@ Steps: M3a walker rules · M3b metadata · M3c change-during-read · M3d client 
 - [x] M3 crosscheck: Crosscheck-2027-01-01-01 — 148 pass, 2 skip (xattr, pass on CI), 0 fail.
 - [x] Crosscheck fixes (user OK 2027-01-01): M-1 S-1.1 text · M-2 S-1.3 text · M-3 restore to `/` needs `--yes` (T-178) · M-4 default policy enters existing dirs (T-167) · M-5 cache dir always skipped (T-164) · M-6 S-1.4/S-1.10 text · M-7 ADR-0007 R-4/K-1 text · `match` examples (T-127).
 - [ ] Suggestions I-1 root CI job · I-2 verbose CI tests · I-3 ~~batch per-chunk Missing~~ done (T-179) · I-4 ~~prune old cache generations~~ done (T-180) · I-5 ~~restore error text~~ done (T-167) · I-6 ~~README note on excludes~~ done · I-7 ~~1 M-file benchmark~~ done (Benchmarks 2027-01-02: incremental 14 s, met).
-- [ ] S-20.6 memory gap (found by I-7): ≈ 300 B live per file, 1 M files ≈ 310–610 MiB RSS; target < 512 MiB for 10 M. Profile heap (refs map, dir entries, Pebble caches, in-flight budget) before M4.
+- [x] S-20.6 memory gap profiled (Benchmarks 2027-01-02). Causes: run ID set ≈ 80 B/ID; chunk buffers 64 KiB per tiny chunk (≈ 128 MB); RefList one blob.
+- [ ] **Bug (found by profile): snapshots with > ≈ 1.97 M distinct blocks fail** — RefList blob exceeds `pack.MaxBlob`. Needs a format decision (ADR) before M4 freezes the wire. Options await user:
+  - R-a RefList in parts (each ≤ N IDs, sorted, disjoint ranges); the snapshot ref points to a small parts list.
+  - R-b Build the ID set out of core: sorted runs spilled to the cache dir, merged at finish straight into the parts; in-memory "known" filter only (or none: Missing is batched, Put dedups).
+- [ ] Chunk buffers: charge the budget with the buffer's capacity and add a small size class (≤ 4 KiB), or copy tiny chunks exactly. ≈ 100 MB less at 1 M small files; no format change.
+- [ ] Client soft memory limit (`debug.SetMemoryLimit`) so RSS stays near live heap.
+- [ ] Check the same blob limit for trees: one dir with ≈ 400 k+ entries (estimate, unverified) may exceed `pack.MaxBlob`.
 - [ ] Cache path slower than parent fallback at 1 M files (14 vs 11.3 s): profile Lookup/Put/prune.
 Original scope:
 - Walker, excludes, one-file-system (S-1.1–S-1.3).

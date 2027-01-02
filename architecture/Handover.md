@@ -14,8 +14,10 @@
 
 ## Waiting on user
 - Push (I-3..I-7 commits).
-- Pick from suggestions I-1, I-2; new from I-7: S-20.6 memory gap (≈ 300 B/file live, needs
-  heap profile before M4) and cache path slower than parent fallback (Plan.md, Benchmarks 2027-01-02).
+- **Decide RefList fix (bug: snapshot with > ≈ 1.97 M blocks fails; `pack.MaxBlob`)**: options R-a parts,
+  R-b out-of-core ID set (Plan.md, Benchmarks 2027-01-02 heap profile). Needs an ADR before M4.
+- Then: chunk-buffer accounting, soft memory limit, tree blob limit check, cache path slower than
+  parent fallback. Suggestions I-1, I-2 still open. Harness `tmp/_memprof` kept for re-check.
 - Done from Crosscheck-2027-01-01-01 §5: I-3 (batched
   `Missing` in backup workers, T-179). I-4 done (cache entries outside roots pruned after 30
   unseen runs, T-180). I-5 done (restore "exists" errors: snapshot path only, CLI hint). I-6 done (README: excludes per run). I-7 done (1 M files: incremental 14 s).

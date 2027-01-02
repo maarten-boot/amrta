@@ -2,6 +2,29 @@
 
 Results of performance runs against Spec S-20.4 / S-20.6. Newest first.
 
+## 2027-01-02 — S-20.6 heap profile (1 M files)
+
+Harness `tmp/_memprof` (first backup + cached incremental, `backup.Run` with cache; heap profile at each
+live-heap peak, MemProfileRate 64 KiB). Same tree and disk as I-7 below.
+
+| run | wall | peak live heap | max RSS |
+|-----|------|----------------|---------|
+| first backup | 20.5 s | 322 MiB | 915 MiB (process, both runs) |
+| incremental, cache (941 k hits; files written < 1 s before run 1 are racy) | 14.7 s | 189 MiB | |
+
+In-use at the peak (first / incremental):
+- `engine.addRef` (run's block-ID set, `map[BlockID]struct{}`): 80.5 / 77.6 MB ≈ 80 B per ID — **grows with files**.
+- `getBuf` (chunk buffers): 126.6 / 66.0 MB. A chunk of 64 B–1 KiB takes a 64 KiB pool buffer while the
+  in-flight budget charges only its length; ≈ 2000 queued chunks (queue 1024 since I-3, readers, worker
+  batches) pin ≈ 128 MB. Constant, not per file, but 100× the data it holds.
+- Pebble batches 20 / 16 MB, zstd 8 / 2 MB, repo pending 9 MB, dir nodes 1.4 / 3.5 MB: constant.
+- RSS ≈ 2–3 × live heap (GOGC 100 headroom; Go total 890 MiB after run 1).
+
+RefList (ADR-0005, one plain blob listing every block ID, ≈ 34 B per ID; probe `tmp/_memprof/rl`):
+1 M IDs 32.4 MiB stored; 1.9 M IDs 61.6 MiB stored; **2 M IDs 64.8 MiB: `Put` fails "pack: size
+limit reached"** (`pack.MaxBlob` = 64 MiB + 4 KiB). A snapshot with more than ≈ 1.97 M distinct blocks
+cannot be saved. Finish also holds the ID slice plus the encoded list (≈ 66 B per ID).
+
 ## 2027-01-02 — I-7 1 M files (S-20.4 incremental, S-20.6 memory)
 
 Tree: 1 000 000 files of 64–1024 random bytes in 1000 dirs (d00..d09/dNNNN, 1000 files each),
