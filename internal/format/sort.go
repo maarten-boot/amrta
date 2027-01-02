@@ -9,7 +9,8 @@ import (
 	"github.com/maarten-boot/amrta/internal/crypt"
 )
 
-func sortIDs(ids []crypt.BlockID) {
+// SortIDs sorts block IDs by their bytes, the order RefLists and RefParts use.
+func SortIDs(ids []crypt.BlockID) {
 	slices.SortFunc(ids, func(a, b crypt.BlockID) int { return bytes.Compare(a[:], b[:]) })
 }
 

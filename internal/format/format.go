@@ -29,6 +29,7 @@ const (
 	TypeTree     Type = 2
 	TypeSnapshot Type = 3
 	TypeRefList  Type = 4
+	TypeRefPart  Type = 5
 )
 
 func (t Type) String() string {
@@ -41,6 +42,8 @@ func (t Type) String() string {
 		return "snapshot"
 	case TypeRefList:
 		return "reflist"
+	case TypeRefPart:
+		return "refpart"
 	}
 	return fmt.Sprintf("unknown(%d)", uint8(t))
 }
@@ -110,11 +113,11 @@ func unmarshal(b []byte, o object) error {
 	if err != nil {
 		return err
 	}
-	wantT, _ := o.header()
+	wantT, wantV := o.header()
 	if t != wantT {
 		return fmt.Errorf("%w: object is %v, want %v", ErrFormat, t, wantT)
 	}
-	if v != Version {
+	if v != wantV {
 		return fmt.Errorf("%w: %v version %d unsupported", ErrFormat, t, v)
 	}
 	if err := decMode.Unmarshal(b, o); err != nil {

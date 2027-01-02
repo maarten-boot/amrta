@@ -154,8 +154,16 @@ All pending until code exists.
 - T-176 → S-9.6 — diff: added/removed (with subtree), content, metadata, type change; equal subtree not loaded; self-diff empty — `TestDiff` (browse) — **pass**
 - T-177 → S-9.6 — CLI `find` (all snapshots, `-s`, `--json`), `diff` (text summary, `--json`), errors — `TestFindDiff` (clientcmd) — **pass**
 - T-178 → S-9.1 — restore into `/`: usage error without `--yes` and without a terminal; dry run allowed; prompt accepts only "yes" — `TestRestoreRootConfirm` (clientcmd) — **pass**
-- T-179 → S-5.3 — backup dedup check batched: many chunks per `Missing` call, each distinct ID asked once per run, duplicates in a batch stored once; batch size 1 still correct — `TestMissingBatched` (backup) — **pass**
+- T-179 → S-5.3 — backup dedup check batched: many chunks per `Missing` call, recent IDs not asked again (≤ 2 asks per ID with the recent-ID cache), duplicates in a batch stored once; batch size 1 still correct — `TestMissingBatched` (backup) — **pass**
 - T-180 → S-5.1 — cache prune: entries outside the current roots survive `KeepRuns` unseen runs (also across reopen), then go; undecodable entries go at the next prune; scan cost `BenchmarkPrune` — `TestPruneOld`, `BenchmarkPrune` (cache) — **pass**
+- T-181 → S-8.5 — RefPart / RefList v2: round trip, validation (snapshot, empty, unsorted, duplicate, > 2^18 IDs, count bounds, zero part ID), goldens F-15/F-16, cross-type, fuzz — `TestRefPartAndList`, `TestGolden`, `TestCrossTypeAndVersion`, `FuzzUnmarshal` (format) — **pass**
+- T-182 → S-8.5, S-20.9 — RefList v1 still read (Inline), walked, not marshaled again; unsorted v1 and v3 refused — `TestRefListV1` (format) — **pass**
+- T-183 → S-8.5 — `WalkRefList` refuses missing part, part under wrong ID, other snapshot, wrong order, overlap, wrong count, bad part bytes; passes fn errors — `TestWalkRefList` (format) — **pass**
+- T-184 → S-8.5, S-20.6 — on-disk ID set: spills to runs, merges with dedup into full ordered parts, verifies, run dir removed on Close; small set without spill — `TestWriteSplit`, `TestWriteSmall` (refset) — **pass**
+- T-185 → S-8.5 — `refset.Verify`: missing block, other snapshot, absent list, wrong type, tampered list — `TestVerifyErrors` (refset) — **pass**
+- T-186 → S-20.6 — run dirs: stale dirs of dead PIDs removed, live and foreign kept; unusable base falls back to `$TMPDIR`; spill error fails Write, Close cleans up — `TestRunDirs`, `TestSpillError` (refset) — **pass**
+- T-187 → S-8.5, S-20.6 — backup writes a multi-part RefList that verifies against the repo; no run files after success or cancellation — `TestRefListParts` (backup) — **pass**
+- T-188 → S-8.5 — CLI `check` verifies every RefList ("checked N reflists: 0 problems"); run dirs in the cache base removed — `TestEndToEnd` (clientcmd) — **pass**
 - T-111 → S-20.6 — client RSS < 512 MiB for 10 M files — bench
 - T-113 → S-20.10 — go-licenses: no GPL/AGPL/unknown deps; SPDX header in every .go file — `make licenses`, `scripts/check-spdx.sh` — **pass** (local)
 - T-115 → S-20.8 — core (`internal/...`) coverage ≥ 85 % — `scripts/check-coverage.sh`, CI — **pass**

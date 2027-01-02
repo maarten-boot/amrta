@@ -24,6 +24,8 @@ deduplicating or stop opening. Rules:
 | F-11 | Canonical CBOR sample tree (1110 B): SHA-256 | `feb62f61bf235f73e7ecf7e46ca4501719c6484e4e65396d1c88964cf2ca45ae` | `internal/format` | `TestGolden` | 0005 |
 | F-12 | Pack file v1, 3 sample records (1183 B): SHA-256 | `03866a10e40f2cb13a68de291ea57b830cb06da49399ca14eaa5d592f9c53096` | `internal/pack` | `TestGolden` | 0006 |
 | F-13 | Pack record checksum (BLAKE3-128 over id ‖ type ‖ len ‖ blob) | `e961688488a43ba6fca1afaea1229a70` | `internal/pack` | `TestGolden` | 0006 |
+| F-15 | Canonical CBOR sample RefPart (type 5 v1: snapshot 07…, IDs 01…/02…/03…, 144 B): SHA-256 | `6f7ab1c83f2add4c38eb4f8b3e9fe8a173c52c3b137e42bfc52fa90815b2f815` | `internal/format` | `TestGolden` | 0008 |
+| F-16 | Canonical CBOR sample RefList v2 (snapshot 07…, parts 08…/09…, count 5, 112 B): SHA-256 | `ca6650bf1a65bc637069c73db7b290c2fcaef12aaf262f8364a2b20cdaf951c7` | `internal/format` | `TestGolden` | 0008 |
 
 Frozen without a single golden value (covered by the tests named):
 - Content key binary form: 72 B = SHA-256 ‖ BLAKE3 ‖ uint64 BE length; text `sha256hex:blake3hex:len`, lowercase only — `internal/hash` `TestBinaryRoundTrip`, `TestStringRoundTrip`.
@@ -32,4 +34,5 @@ Frozen without a single golden value (covered by the tests named):
 - HKDF labels `amrta/v1/{data,id,meta,ed25519,recovery,convergent-key,convergent-nonce}` — pinned through F-7..F-10.
 - Index values: block location 13 B (pack u32, offset u32, length u32, type u8), pack info 53 B; key prefixes `b`, `p`, `r`, `m` — `internal/index` `TestValueLayout`.
 - Repo config file: CBOR ‖ BLAKE3-256 — `internal/repo` `TestConfigChecksum`.
-- CBOR integer keys of Config, Tree/Entry, Snapshot, RefList (key 0 type, key 1 version) — pinned through F-11 and `TestCrossTypeAndVersion`.
+- CBOR integer keys of Config, Tree/Entry, Snapshot, RefList, RefPart (key 0 type, key 1 version) — pinned through F-11, F-15, F-16 and `TestCrossTypeAndVersion`.
+- RefList v1 (IDs inline, ADR-0005) stays readable, never written since ADR-0008 — `internal/format` `TestRefListV1`.

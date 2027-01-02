@@ -16,6 +16,14 @@ func SetAfterRead(fn func(path string)) func() {
 	return func() { afterRead = nil }
 }
 
+// SetRefSizes makes the on-disk ID set small for a test: buffer and part
+// size in IDs.
+func SetRefSizes(buf, part int) func() {
+	ob, op := refBufIDs, refPartIDs
+	refBufIDs, refPartIDs = buf, part
+	return func() { refBufIDs, refPartIDs = ob, op }
+}
+
 // SetWorkerBatch changes the chunk batch limit for a test.
 func SetWorkerBatch(n int) func() {
 	old := workerBatch

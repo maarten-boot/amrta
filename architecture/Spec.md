@@ -99,7 +99,7 @@ Terms:
 - S-8.2 `forget` removes snapshot records per policy; does not free data.
 - S-8.3 GC on server: mark-and-sweep from all live snapshots of all clients; unreferenced blocks freed.
 - S-8.4 Repack: packs with > X % (default 30 %) dead data rewritten; online, safe vs concurrent backups (grace period for new blocks).
-- S-8.5 Server-side snapshots trees are encrypted → client uploads list of referenced block IDs per snapshot for GC marking.
+- S-8.5 Server-side snapshots trees are encrypted → client uploads list of referenced block IDs per snapshot for GC marking (split into parts of ≤ 2^18 IDs, any size of snapshot, ADR-0008).
 
 ## S-9 Restore
 - S-9.1 Full snapshot restore to target dir (or `/` with confirmation: `--yes`, or typing "yes" on a terminal; not needed for a dry run).

@@ -88,7 +88,7 @@ migrated then (decided in M4).
 - Shared mode: ID = BLAKE3(ciphertext) needs compress + seal first. M3 client cache keeps content key → shared ID to skip that work for unchanged files.
 - A repo-side pending set deduplicates blocks written twice in the same run.
 - As built (I-3, 2027-01-01): each worker takes the next chunk plus its share of the queue (≤ 256), hashes
-  all, and asks `Missing` once for the full-mode IDs not yet referenced in this run (S-5.3). Queue 1024
+  all, and asks `Missing` once for the full-mode IDs not in the recent-ID cache (S-5.3; was the run's ID map until ADR-0008). Queue 1024
   chunks; bytes stay bounded by the in-flight budget. A short queue gives small batches, no waiting.
 
 ## P-11 Backup pipeline (parallel, bounded)

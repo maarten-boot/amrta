@@ -13,7 +13,9 @@ import (
 
 	"github.com/maarten-boot/amrta/internal/backup"
 	"github.com/maarten-boot/amrta/internal/crypt"
+	"github.com/maarten-boot/amrta/internal/format"
 	"github.com/maarten-boot/amrta/internal/pack"
+	"github.com/maarten-boot/amrta/internal/refset"
 	"github.com/maarten-boot/amrta/internal/repo"
 	"github.com/maarten-boot/amrta/internal/restore"
 )
@@ -51,8 +53,8 @@ func (m *missCounter) Missing(ids []crypt.BlockID) ([]crypt.BlockID, error) {
 }
 
 // T-179 → S-5.3: the dedup check is batched: one Missing call covers many
-// chunks, each distinct ID is asked once per run, and duplicates in a batch
-// are stored once.
+// chunks, IDs seen recently are not asked again (recent-ID cache: a slot
+// collision may ask one twice), and duplicates in a batch are stored once.
 func TestMissingBatched(t *testing.T) {
 	src := t.TempDir()
 	const distinct, dups = 300, 100
@@ -75,10 +77,15 @@ func TestMissingBatched(t *testing.T) {
 		if len(res.Errors) != 0 {
 			t.Fatalf("errors %v", res.Errors)
 		}
+		total := 0
 		for id, n := range m.asked {
-			if n != 1 {
+			if n > 2 {
 				t.Fatalf("ID %x asked %d times", id[:4], n)
 			}
+			total += n
+		}
+		if total > distinct+1+5 {
+			t.Fatalf("%d asks for %d distinct IDs: recent-ID cache not used", total, distinct+1)
 		}
 		if len(m.asked) != distinct+1 {
 			t.Fatalf("asked %d IDs, want %d", len(m.asked), distinct+1)
@@ -100,7 +107,48 @@ func TestMissingBatched(t *testing.T) {
 	if res.Stats.NewChunks != 0 {
 		t.Fatalf("second run stored %d chunks", res.Stats.NewChunks)
 	}
-	if m.calls != distinct+1 {
-		t.Fatalf("batch 1: %d calls, want %d", m.calls, distinct+1)
+	if m.calls < distinct+1 || m.calls > distinct+1+5 {
+		t.Fatalf("batch 1: %d calls, want ≈ %d", m.calls, distinct+1)
 	}
+}
+
+// T-187 → S-8.5, S-20.6: a backup writes its RefList in several parts via
+// on-disk runs; the list verifies against the repo, and no run files stay
+// behind, after success or after cancellation.
+func TestRefListParts(t *testing.T) {
+	defer backup.SetRefSizes(40, 16)()
+	src := t.TempDir()
+	for i := range 200 {
+		must(t, os.WriteFile(filepath.Join(src, fmt.Sprintf("f%03d", i)), randData(1500, uint64(i)+7), 0o600))
+	}
+	r := newRepo(t)
+	o := opts(r, src)
+	o.RunDir = t.TempDir()
+	res, err := backup.Run(context.Background(), r, o)
+	must(t, err)
+	n, err := refset.Verify(r, res.RefList, res.Snapshot)
+	if err != nil || n < 201 { // 200 chunks + trees
+		t.Fatalf("verify: %d %v", n, err)
+	}
+	b, _, err := r.Get(res.RefList)
+	must(t, err)
+	rl, err := format.UnmarshalRefList(b)
+	must(t, err)
+	if uint64(len(rl.Parts)) != (n+15)/16 {
+		t.Errorf("%d parts for %d IDs of 16", len(rl.Parts), n)
+	}
+	empty := func() {
+		t.Helper()
+		ents, _ := os.ReadDir(filepath.Join(o.RunDir, "runs"))
+		if len(ents) != 0 {
+			t.Errorf("run dirs left: %v", ents)
+		}
+	}
+	empty()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := backup.Run(ctx, r, o); err == nil {
+		t.Fatal("cancelled backup succeeded")
+	}
+	empty()
 }

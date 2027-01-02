@@ -22,6 +22,7 @@ Context: Spec S-10.3, S-10.4, S-1.4–S-1.9, S-2.4, S-3.4, S-8.5.
   - Directories point to child trees by meta block ID (Merkle tree: unchanged subtrees are reused between snapshots).
 - **Snapshot** (type 3, meta-encrypted): hostname, start paths, start/end time, root tree ID, parent snapshot, tags, program version, stats.
 - **RefList** (type 4, plain on server): snapshot ID + strictly sorted, deduplicated list of every referenced block ID, for server-side GC (S-8.5).
+  - Superseded for writing by ADR-0008 (2027-01-02): v1 as one blob fails above ≈ 1.97 M IDs (`pack.MaxBlob`). Writers emit RefList v2 over RefParts (type 5); v1 stays readable.
 
 ## Validation highlights
 - Names: 1–255 bytes, no `/`, no NUL, not `.`/`..`.

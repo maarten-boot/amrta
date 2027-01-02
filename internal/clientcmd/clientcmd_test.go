@@ -116,6 +116,12 @@ func TestEndToEnd(t *testing.T) {
 	if strings.Count(out, "0 errors") != 2 {
 		t.Fatalf("check output:\n%s", out)
 	}
+	if !regexp.MustCompile(`checked [1-9][0-9]* reflists: 0 problems`).MatchString(out) { // T-188
+		t.Fatalf("reflist check missing:\n%s", out)
+	}
+	if runs, _ := os.ReadDir(filepath.Join(os.Getenv("XDG_CACHE_HOME"), "amrta", "runs")); len(runs) != 0 {
+		t.Errorf("run dirs left in the cache base: %v", runs) // ADR-0008 Q-3
+	}
 	e.run(exitcode.OK, "check", "--read-data", "latest")
 	e.run(exitcode.OK, "check", "--read-data", "--read-data-subset=10%", time.Now().Format("2006-01-02"))
 	e.run(exitcode.Usage, "check", "--read-data-subset=10%")

@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 ### Added
+- RefList in parts (ADR-0008): new RefPart object (type 5), RefList version 2 lists the parts; version 1 stays readable.
+- Referenced block IDs collected on disk during backup (`internal/refset`): run files in `<cache base>/runs/`, merged at the end; memory no longer grows with the number of blocks.
+- `check` verifies every snapshot's RefList: parts, order, count, and that every listed block is stored.
 - Project skeleton: CLAUDE.md, architecture docs (Spec, Plan, TestCases, ADRs, crosschecks).
 - MIT licence; SPDX headers; dependency licence check.
 - ADR-0001: Pebble as server index engine (benchmark of LMDB, Pebble, bbolt).
@@ -47,6 +50,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dependencies: `github.com/alecthomas/kong` v1.17.0 (MIT), `golang.org/x/term` v0.49.0 (BSD-3).
 
 ### Changed
+- Backup skips re-asking the store for recently seen block IDs with a 2 MiB recent-ID cache (was a map of every ID in the run).
 - README: `-e` / `--exclude-file` are per run; lasting excludes go in `.amrtaignore` until the M7 config file.
 - Restore "exists" errors name the snapshot path only (`<path>: exists in target`, `restore.ErrExists`); the CLI adds one hint with the existing-entry flags.
 - Client cache drops entries outside the backed-up paths after 30 runs without them, and undecodable entries at once.
@@ -64,3 +68,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Performance (M2e): parallel zstd encoders, background pack sealing, async pack writes, index lookups outside the repository lock, reused chunker buffers (`chunker.NewBuffered`).
 - atime not recorded by default (Spec S-1.4, ADR-0006 P-15).
 - Spec S-1.4, S-4.1, S-10.3 aligned with code (crosscheck 2026-12-31-01); new S-0.7.
+### Fixed
+- A snapshot with more than about 1.97 M distinct blocks failed at the very end (RefList above the 64 MiB blob limit); RefLists are now split into parts (ADR-0008).

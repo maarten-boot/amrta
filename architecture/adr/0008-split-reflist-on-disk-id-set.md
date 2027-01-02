@@ -110,6 +110,18 @@ reachable; to be measured with `tmp/_memprof` at 1 M and 5 M files before closin
 - **Q-4 Known-ID check: recent-ID cache 2 MiB** (chosen). Rejected: none (more `Missing`
   traffic in M4).
 
+## As built (2027-01-02)
+- `format`: `RefPart` (type 5 v1), `RefList` v2 (`Parts`, `Count`), v1 decoded into `Inline`
+  (not marshalable), `WalkRefList` (part ID = BLAKE3 of its bytes, binding, ID order, count),
+  `SortIDs` exported; `unmarshal` checks each type's own version. Goldens F-15, F-16.
+- `internal/refset` (new): `Set` (`New(base, bufIDs, partIDs)`, `Add`, `Write`, `Close`):
+  two buffers, spill goroutine writes sorted unique runs `run-NNNNNN` (raw 32-byte IDs) into
+  `<base>/runs/<pid>-<random>/`, fallback `$TMPDIR/amrta-runs/`; stale dirs of dead PIDs
+  removed; heap merge into parts; `Verify` (RefList + parts + every ID present via batched
+  `Missing`). Backup: `Options.RunDir` (CLI: cache base dir), recent-ID cache 2^16 slots
+  (slot = last 2 bytes of the ID), run files removed on success and on error.
+- `check` verifies every snapshot's RefList (all clients, no key needed).
+
 ## Steps
 1. `format`: RefPart, RefList v2, v1 reader, goldens F-15/F-16, fuzz target for both.
 2. `backup`: run writer, merge into parts, recent-ID cache; tests: > 2^18 IDs (several parts,

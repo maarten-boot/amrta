@@ -8,6 +8,7 @@ package backup
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"os"
@@ -26,6 +27,7 @@ import (
 	"github.com/maarten-boot/amrta/internal/match"
 	"github.com/maarten-boot/amrta/internal/object"
 	"github.com/maarten-boot/amrta/internal/pack"
+	"github.com/maarten-boot/amrta/internal/refset"
 	"github.com/maarten-boot/amrta/internal/repo"
 )
 
@@ -61,6 +63,10 @@ type Options struct {
 	ExcludeCaches bool      // skip the contents of dirs with a valid CACHEDIR.TAG
 	CrossFS       bool      // descend into other file systems below a start point
 	SkipPaths     []string  // absolute paths left out entirely (repository, cache)
+
+	// RunDir is the base dir for the run files of the referenced-ID set,
+	// usually the client cache base dir (ADR-0008 Q-3); "" = $TMPDIR.
+	RunDir string
 
 	// Cache skips reading unchanged files (S-5.1); nil = none. Parent is
 	// consulted when the cache has no entry (S-5.2); nil = none.
@@ -112,7 +118,8 @@ type engine struct {
 	links *links   // walker only
 
 	mu     sync.Mutex
-	refs   map[crypt.BlockID]struct{}
+	ids    *refset.Set     // every referenced block, on disk (ADR-0008 D-2)
+	recent []crypt.BlockID // recent-ID cache, recentSlots entries (ADR-0008 Q-4)
 	errs   []EntryError
 	warns  []EntryError
 	rootID crypt.BlockID
@@ -132,9 +139,13 @@ func Run(ctx context.Context, store Store, o Options) (*Result, error) {
 	o.Paths = paths
 	start := o.Now()
 	e := &engine{
-		o: o, store: store, refs: map[crypt.BlockID]struct{}{}, top: topLevel(paths),
+		o: o, store: store, top: topLevel(paths), recent: make([]crypt.BlockID, recentSlots),
 		names: newNames(), links: newLinks(),
 	}
+	if e.ids, err = refset.New(o.RunDir, refBufIDs, refPartIDs); err != nil {
+		return nil, fmt.Errorf("backup: %w", err)
+	}
+	defer func() { _ = e.ids.Close() }()
 	e.ctx, e.cancel = context.WithCancelCause(ctx)
 	defer e.cancel(nil)
 	if o.Config.Compression == compress.Zstd {
@@ -243,9 +254,21 @@ func within(p, dir string) bool {
 
 func (e *engine) fail(err error) { e.cancel(err) }
 
+// recentSlots is the size of the recent-ID cache: 2^16 × 32 B = 2 MiB.
+const recentSlots = 1 << 16
+
+// Sizes of the on-disk ID set; 0 = refset defaults. Tests make them small.
+var refBufIDs, refPartIDs int
+
+func slot(id crypt.BlockID) int { return int(binary.BigEndian.Uint16(id[30:])) }
+
+// addRef records a block the snapshot references. It is called only once
+// the block is known to be stored, so the recent-ID cache may skip asking
+// the store for it again.
 func (e *engine) addRef(id crypt.BlockID) {
 	e.mu.Lock()
-	e.refs[id] = struct{}{}
+	e.recent[slot(id)] = id
+	e.ids.Add(id)
 	e.mu.Unlock()
 }
 
@@ -291,17 +314,9 @@ func (e *engine) finish(start time.Time) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]crypt.BlockID, 0, len(e.refs))
-	for id := range e.refs {
-		ids = append(ids, id)
-	}
-	rl, err := format.Marshal(format.NewRefList(snapID, ids))
+	rlID, _, err := e.ids.Write(e.store, snapID)
 	if err != nil {
-		return nil, err
-	}
-	rlID := object.PlainID(rl)
-	if _, err := e.store.Put(rlID, pack.TypePlain, rl); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("backup: reflist: %w", err)
 	}
 	client := repo.ClientIDFromPublicKey(e.o.Keys.PublicKey())
 	if err := e.store.AddSnapshot(client, start, snapID, rlID); err != nil {

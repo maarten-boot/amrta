@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/fxamacker/cbor/v2"
+	"lukechampine.com/blake3"
 
 	"github.com/maarten-boot/amrta/internal/classify"
 	"github.com/maarten-boot/amrta/internal/crypt"
@@ -99,6 +100,22 @@ func TestGolden(t *testing.T) {
 	if got := hex.EncodeToString(sum[:]); got != "feb62f61bf235f73e7ecf7e46ca4501719c6484e4e65396d1c88964cf2ca45ae" {
 		t.Fatalf("tree encoding sha256 = %s (len %d)", got, len(b))
 	}
+	for name, c := range map[string]struct {
+		o    object
+		want string
+	}{
+		"refpart":    {sampleRefPart(), "6f7ab1c83f2add4c38eb4f8b3e9fe8a173c52c3b137e42bfc52fa90815b2f815"},
+		"reflist v2": {NewRefList(bid(7), []crypt.BlockID{bid(8), bid(9)}, 5), "ca6650bf1a65bc637069c73db7b290c2fcaef12aaf262f8364a2b20cdaf951c7"},
+	} {
+		b, err := Marshal(c.o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(b)
+		if got := hex.EncodeToString(sum[:]); got != c.want {
+			t.Errorf("%s encoding sha256 = %s (len %d)", name, got, len(b))
+		}
+	}
 }
 
 func TestEntryValidation(t *testing.T) {
@@ -174,6 +191,13 @@ func TestCrossTypeAndVersion(t *testing.T) {
 	if _, err := UnmarshalSnapshot(tb); !errors.Is(err, ErrFormat) {
 		t.Errorf("tree as snapshot: %v", err)
 	}
+	pb, _ := Marshal(sampleRefPart())
+	if _, err := UnmarshalRefList(pb); !errors.Is(err, ErrFormat) {
+		t.Errorf("refpart as reflist: %v", err)
+	}
+	if _, err := UnmarshalRefPart(tb); !errors.Is(err, ErrFormat) {
+		t.Errorf("tree as refpart: %v", err)
+	}
 	// A future version must be refused, not misread.
 	future, _ := encMode.Marshal(map[int]any{0: uint8(TypeTree), 1: uint8(2), 2: []any{}})
 	if _, err := UnmarshalTree(future); !errors.Is(err, ErrFormat) {
@@ -196,7 +220,7 @@ func TestCrossTypeAndVersion(t *testing.T) {
 	if _, _, err := PeekType(make([]byte, MaxObjectSize+1)); !errors.Is(err, ErrFormat) {
 		t.Error("oversized input accepted")
 	}
-	for ty, s := range map[Type]string{TypeConfig: "config", TypeTree: "tree", TypeSnapshot: "snapshot", TypeRefList: "reflist", 0: "unknown(0)"} {
+	for ty, s := range map[Type]string{TypeConfig: "config", TypeTree: "tree", TypeSnapshot: "snapshot", TypeRefList: "reflist", TypeRefPart: "refpart", 0: "unknown(0)"} {
 		if ty.String() != s {
 			t.Errorf("Type(%d) = %q", ty, ty.String())
 		}
@@ -272,25 +296,135 @@ func TestSnapshot(t *testing.T) {
 	}
 }
 
-func TestRefList(t *testing.T) {
-	r := NewRefList(bid(7), []crypt.BlockID{bid(3), bid(1), bid(3), bid(2)})
-	if len(r.IDs) != 3 || r.IDs[0] != bid(1) || r.IDs[2] != bid(3) {
-		t.Fatalf("sort/dedup: %v", r.IDs)
+func sampleRefPart() *RefPart { return NewRefPart(bid(7), []crypt.BlockID{bid(1), bid(2), bid(3)}) }
+
+// T-181 → S-8.5: RefPart and RefList v2 validation and round trip (ADR-0008 D-1).
+func TestRefPartAndList(t *testing.T) {
+	b, err := Marshal(sampleRefPart())
+	if err != nil {
+		t.Fatal(err)
 	}
-	b, err := Marshal(r)
+	p, err := UnmarshalRefPart(b)
+	if err != nil || len(p.IDs) != 3 || p.Snapshot != bid(7) {
+		t.Fatalf("part round trip: %+v %v", p, err)
+	}
+	many := make([]crypt.BlockID, MaxRefPartIDs+1)
+	for i := range many {
+		many[i][0], many[i][1], many[i][2] = byte(i>>16), byte(i>>8), byte(i)
+	}
+	for name, bad := range map[string]*RefPart{
+		"no snapshot": NewRefPart(crypt.BlockID{}, []crypt.BlockID{bid(1)}),
+		"empty":       NewRefPart(bid(7), nil),
+		"unsorted":    NewRefPart(bid(7), []crypt.BlockID{bid(2), bid(1)}),
+		"duplicate":   NewRefPart(bid(7), []crypt.BlockID{bid(1), bid(1)}),
+		"too many":    NewRefPart(bid(7), many),
+	} {
+		if err := bad.Validate(); !errors.Is(err, ErrFormat) {
+			t.Errorf("part %s: %v", name, err)
+		}
+	}
+	if err := NewRefPart(bid(7), many[:MaxRefPartIDs]).Validate(); err != nil {
+		t.Errorf("full part: %v", err)
+	}
+
+	rl := NewRefList(bid(7), []crypt.BlockID{bid(8), bid(9)}, 5)
+	b, err = Marshal(rl)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r2, err := UnmarshalRefList(b)
-	if err != nil || len(r2.IDs) != 3 {
-		t.Fatalf("round trip: %v", err)
+	if err != nil || r2.V != 2 || len(r2.Parts) != 2 || r2.Count != 5 || r2.Inline != nil {
+		t.Fatalf("list round trip: %+v %v", r2, err)
 	}
-	r2.IDs[0], r2.IDs[1] = r2.IDs[1], r2.IDs[0]
-	if err := r2.Validate(); !errors.Is(err, ErrFormat) {
-		t.Errorf("unsorted: %v", err)
+	for name, bad := range map[string]*RefList{
+		"no snapshot": NewRefList(crypt.BlockID{}, []crypt.BlockID{bid(8)}, 1),
+		"no parts":    NewRefList(bid(7), nil, 0),
+		"count low":   NewRefList(bid(7), []crypt.BlockID{bid(8), bid(9)}, 1),
+		"count high":  NewRefList(bid(7), []crypt.BlockID{bid(8)}, MaxRefPartIDs+1),
+		"zero part":   NewRefList(bid(7), []crypt.BlockID{{}}, 1),
+	} {
+		if err := bad.Validate(); !errors.Is(err, ErrFormat) {
+			t.Errorf("list %s: %v", name, err)
+		}
 	}
-	if err := NewRefList(crypt.BlockID{}, nil).Validate(); !errors.Is(err, ErrFormat) {
-		t.Errorf("no snapshot: %v", err)
+}
+
+// T-182 → S-8.5, S-20.9: a version 1 RefList (IDs inline) is still read,
+// walked, and never written again.
+func TestRefListV1(t *testing.T) {
+	old := &refListV1{T: TypeRefList, V: 1, Snapshot: bid(7), IDs: []crypt.BlockID{bid(1), bid(2)}}
+	b, err := Marshal(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := UnmarshalRefList(b)
+	if err != nil || r.V != 1 || r.Count != 2 || len(r.Inline) != 2 || r.Parts != nil {
+		t.Fatalf("v1: %+v %v", r, err)
+	}
+	var got []crypt.BlockID
+	if err := WalkRefList(r, nil, func(ids []crypt.BlockID) error { got = append(got, ids...); return nil }); err != nil || len(got) != 2 {
+		t.Fatalf("walk v1: %v %v", got, err)
+	}
+	if _, err := Marshal(r); !errors.Is(err, ErrFormat) {
+		t.Errorf("v1 marshaled again: %v", err)
+	}
+	old.IDs = []crypt.BlockID{bid(2), bid(1)}
+	bad, _ := encMode.Marshal(old)
+	if _, err := UnmarshalRefList(bad); !errors.Is(err, ErrFormat) {
+		t.Errorf("unsorted v1: %v", err)
+	}
+	future, _ := encMode.Marshal(map[int]any{0: uint8(TypeRefList), 1: uint8(3), 2: bid(7), 3: []any{}, 4: 0})
+	if _, err := UnmarshalRefList(future); !errors.Is(err, ErrFormat) {
+		t.Errorf("v3 accepted: %v", err)
+	}
+}
+
+// T-183 → S-8.5: WalkRefList checks part IDs, binding, order and count.
+func TestWalkRefList(t *testing.T) {
+	store := map[crypt.BlockID][]byte{}
+	put := func(p *RefPart) crypt.BlockID {
+		b, err := encMode.Marshal(p) // unvalidated: also for broken parts
+		if err != nil {
+			t.Fatal(err)
+		}
+		id := crypt.BlockID(blake3.Sum256(b))
+		store[id] = b
+		return id
+	}
+	get := func(id crypt.BlockID) ([]byte, error) {
+		if b, ok := store[id]; ok {
+			return b, nil
+		}
+		return nil, errors.New("not stored")
+	}
+	p1 := put(NewRefPart(bid(7), []crypt.BlockID{bid(1), bid(2)}))
+	p2 := put(NewRefPart(bid(7), []crypt.BlockID{bid(3)}))
+	overlap := put(NewRefPart(bid(7), []crypt.BlockID{bid(2), bid(4)}))
+	other := put(NewRefPart(bid(6), []crypt.BlockID{bid(5)}))
+	var got []crypt.BlockID
+	collect := func(ids []crypt.BlockID) error { got = append(got, ids...); return nil }
+	if err := WalkRefList(NewRefList(bid(7), []crypt.BlockID{p1, p2}, 3), get, collect); err != nil || len(got) != 3 || got[2] != bid(3) {
+		t.Fatalf("walk: %v %v", got, err)
+	}
+	bogus := crypt.BlockID{0xaa}
+	store[bogus] = store[p1] // stored under a wrong ID
+	stop := errors.New("stop")
+	for name, c := range map[string]struct {
+		rl *RefList
+		fn func([]crypt.BlockID) error
+	}{
+		"missing":   {NewRefList(bid(7), []crypt.BlockID{p1, {0xbb}}, 3), collect},
+		"wrong ID":  {NewRefList(bid(7), []crypt.BlockID{bogus}, 2), collect},
+		"other":     {NewRefList(bid(7), []crypt.BlockID{p1, other}, 3), collect},
+		"order":     {NewRefList(bid(7), []crypt.BlockID{p2, p1}, 3), collect},
+		"overlap":   {NewRefList(bid(7), []crypt.BlockID{p1, overlap}, 4), collect},
+		"count":     {NewRefList(bid(7), []crypt.BlockID{p1, p2}, 4), collect},
+		"fn error":  {NewRefList(bid(7), []crypt.BlockID{p1}, 2), func([]crypt.BlockID) error { return stop }},
+		"bad bytes": {NewRefList(bid(7), []crypt.BlockID{put(NewRefPart(bid(7), nil))}, 1), collect},
+	} {
+		if err := WalkRefList(c.rl, get, c.fn); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
 	}
 }
 
@@ -301,6 +435,10 @@ func FuzzUnmarshal(f *testing.F) {
 	s.Paths, s.Root = [][]byte{[]byte("/")}, bid(1)
 	sb, _ := Marshal(s)
 	f.Add(sb)
+	pb, _ := Marshal(sampleRefPart())
+	f.Add(pb)
+	lb, _ := Marshal(NewRefList(bid(7), []crypt.BlockID{bid(8)}, 3))
+	f.Add(lb)
 	f.Fuzz(func(t *testing.T, b []byte) {
 		// Anything accepted must re-encode to the identical bytes (canonical form).
 		if tr, err := UnmarshalTree(b); err == nil {
@@ -314,6 +452,15 @@ func FuzzUnmarshal(f *testing.F) {
 			}
 		}
 		_, _ = UnmarshalConfig(b)
-		_, _ = UnmarshalRefList(b)
+		if rl, err := UnmarshalRefList(b); err == nil && rl.V == RefListVersion {
+			if out, err := Marshal(rl); err != nil || !bytes.Equal(out, b) {
+				t.Fatalf("reflist accepted non-canonical input (%v)", err)
+			}
+		}
+		if p, err := UnmarshalRefPart(b); err == nil {
+			if out, err := Marshal(p); err != nil || !bytes.Equal(out, b) {
+				t.Fatalf("refpart accepted non-canonical input (%v)", err)
+			}
+		}
 	})
 }

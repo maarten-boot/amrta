@@ -26,6 +26,7 @@ import (
 	"github.com/maarten-boot/amrta/internal/format"
 	"github.com/maarten-boot/amrta/internal/index"
 	"github.com/maarten-boot/amrta/internal/match"
+	"github.com/maarten-boot/amrta/internal/refset"
 	"github.com/maarten-boot/amrta/internal/repo"
 	"github.com/maarten-boot/amrta/internal/restore"
 	"github.com/maarten-boot/amrta/internal/version"
@@ -272,6 +273,7 @@ func (c BackupCmd) Run(g *Globals) error {
 	// (ADR-0007 W-1; crosscheck 2027-01-01-01 M-5).
 	if dir, err := cacheDir(c.CacheDir, r, k, o.Mode); err == nil {
 		o.SkipPaths = append(o.SkipPaths, realPaths(filepath.Dir(dir))...)
+		o.RunDir = filepath.Dir(dir) // referenced-ID run files (ADR-0008 Q-3)
 	}
 	if !c.NoCache {
 		if cc, _ := g.openCache(c.CacheDir, r, k, o.Mode); cc != nil {
@@ -730,6 +732,20 @@ func (c CheckCmd) Run(g *Globals) error {
 	}
 	g.printf("checked %d packs, %d blocks: %d problems\n", rep.Packs, rep.Blocks, len(rep.Problems))
 	failed := !rep.OK()
+	// Every snapshot's RefList: parts, order, count, blocks present (ADR-0008).
+	snaps, err := r.Snapshots(nil)
+	if err != nil {
+		return err
+	}
+	bad := 0
+	for _, s := range snaps {
+		if _, err := refset.Verify(r, s.RefList, s.ID); err != nil {
+			g.warnf("problem: snapshot %s: %v\n", short(s.ID), err)
+			bad++
+		}
+	}
+	g.printf("checked %d reflists: %d problems\n", len(snaps), bad)
+	failed = failed || bad > 0
 	subset, err := parsePercent(c.ReadDataSubset)
 	if err != nil {
 		return err

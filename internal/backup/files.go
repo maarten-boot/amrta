@@ -380,9 +380,10 @@ func (e *engine) processBatch(batch []*chunkJob, w *workerBufs) (*chunkJob, erro
 	return nil, nil
 }
 
-// missing fills w.need with the batch's IDs the store lacks. IDs already
-// referenced in this run are stored (they are added only after Put or a
-// Missing check) and are not asked again.
+// missing fills w.need with the batch's IDs the store lacks. IDs in the
+// recent-ID cache are stored (added only after Put or a Missing check) and
+// are not asked again; older repeats are asked again, which is cheap
+// (ADR-0008 Q-4).
 func (e *engine) missing(batch []*chunkJob, w *workerBufs) error {
 	w.ids = w.ids[:0]
 	if w.need == nil {
@@ -391,7 +392,7 @@ func (e *engine) missing(batch []*chunkJob, w *workerBufs) error {
 	clear(w.need)
 	e.mu.Lock()
 	for _, j := range batch {
-		if _, ok := e.refs[j.ref.ID]; !ok {
+		if e.recent[slot(j.ref.ID)] != j.ref.ID {
 			w.ids = append(w.ids, j.ref.ID)
 		}
 	}
