@@ -14,9 +14,9 @@
 
 ## Waiting on user
 - Push (I-3..I-7 commits).
-- **Review ADR-0008 (proposed)**: split RefList (RefPart type 5, RefList v2) + on-disk ID set; answer
-  Q-1 part size, Q-2 keep v1 reader, Q-3 run-file location, Q-4 recent-ID cache. Fixes the bug
-  "snapshot with > ≈ 1.97 M blocks fails" (`pack.MaxBlob`). Then implement (ADR steps 1–4).
+- Next work: implement **ADR-0008 (accepted)** steps 1–4 — RefPart (type 5) + RefList v2, v1 reader,
+  on-disk ID set (spill goroutine, k-way merge), recent-ID cache, `check` of parts, re-measure.
+  Fixes the bug "snapshot with > ≈ 1.97 M blocks fails" (`pack.MaxBlob`).
 - Then: chunk-buffer accounting, soft memory limit, tree blob limit check, cache path slower than
   parent fallback. Suggestions I-1, I-2 still open. Harness `tmp/_memprof` kept for re-check.
 - Done from Crosscheck-2027-01-01-01 §5: I-3 (batched

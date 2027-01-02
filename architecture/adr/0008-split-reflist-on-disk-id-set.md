@@ -1,6 +1,7 @@
 # ADR-0008 Split RefList and on-disk block-ID set
 
-Status: **proposed** (2027-01-02). Open choices Q-1 … Q-4 below await the user.
+Status: **accepted** (2027-01-02: user chose Q-1 2^18, Q-2 keep v1 reader, Q-3 cache dir else
+`$TMPDIR`, Q-4 recent-ID cache; other items accepted as drafted).
 
 Context: Spec S-8.5 (client lists referenced blocks for GC), S-20.6 (client < 512 MiB for 10 M
 files), S-20.9 (old formats stay readable), S-0.7 (frozen formats); ADR-0005 (RefList v1),
@@ -99,17 +100,17 @@ reachable; to be measured with `tmp/_memprof` at 1 M and 5 M files before closin
   `pack.MaxBlob`. Needs its own format decision (split trees); check first.
 - Reusing the parent's RefList for unchanged subtrees (less sorting on incrementals).
 
-## Open choices (user)
-- **Q-1 Part size.** 2^18 IDs ≈ 8.5 MiB (recommended: small peak memory, ≈ 46 parts per 12 M
-  IDs) or 2^20 ≈ 34 MiB (fewer objects, 4× the finish peak).
-- **Q-2 Old RefList v1.** Keep the reader (recommended; S-20.9 / Formats.md rule, ≈ 20 lines) or
-  drop it (nothing released yet; dev repos would need a new first backup).
-- **Q-3 Run-file location.** Cache base dir, fallback `$TMPDIR` (recommended), or always
-  `$TMPDIR`.
-- **Q-4 Known-ID check.** Recent-ID cache 2 MiB (recommended) or none (every ID asked once per
-  batch; more `Missing` traffic in M4).
+## Choices (decided 2027-01-02, recommended option each)
+- **Q-1 Part size: 2^18 IDs ≈ 8.5 MiB** (chosen; small peak memory, ≈ 46 parts per 12 M IDs).
+  Rejected: 2^20 ≈ 34 MiB (fewer objects, 4× the finish peak).
+- **Q-2 Old RefList v1: keep the reader** (chosen; S-20.9 / Formats.md rule, ≈ 20 lines).
+  Rejected: drop it.
+- **Q-3 Run files: cache base dir, fallback `$TMPDIR`** (chosen). Rejected: always `$TMPDIR`
+  (often tmpfs: RAM).
+- **Q-4 Known-ID check: recent-ID cache 2 MiB** (chosen). Rejected: none (more `Missing`
+  traffic in M4).
 
-## Steps (after acceptance)
+## Steps
 1. `format`: RefPart, RefList v2, v1 reader, goldens F-15/F-16, fuzz target for both.
 2. `backup`: run writer, merge into parts, recent-ID cache; tests: > 2^18 IDs (several parts,
    small part size via test hook), crash leftovers removed, run files gone after error.
