@@ -14,8 +14,9 @@
 
 ## Waiting on user
 - Push (I-3..I-7 commits).
-- **Decide RefList fix (bug: snapshot with > ≈ 1.97 M blocks fails; `pack.MaxBlob`)**: options R-a parts,
-  R-b out-of-core ID set (Plan.md, Benchmarks 2027-01-02 heap profile). Needs an ADR before M4.
+- **Review ADR-0008 (proposed)**: split RefList (RefPart type 5, RefList v2) + on-disk ID set; answer
+  Q-1 part size, Q-2 keep v1 reader, Q-3 run-file location, Q-4 recent-ID cache. Fixes the bug
+  "snapshot with > ≈ 1.97 M blocks fails" (`pack.MaxBlob`). Then implement (ADR steps 1–4).
 - Then: chunk-buffer accounting, soft memory limit, tree blob limit check, cache path slower than
   parent fallback. Suggestions I-1, I-2 still open. Harness `tmp/_memprof` kept for re-check.
 - Done from Crosscheck-2027-01-01-01 §5: I-3 (batched
