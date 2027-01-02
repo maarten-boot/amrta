@@ -26,3 +26,4 @@ Root: `./tmp/` (project root, git-ignored)
 | ~/amrta-m1/ | I-7 1 M-file benchmark on local ext4 (user OK, outside ./tmp): tree, repo, key, cache, binary, logs | 2027-01-02 | removed (rebuild < 1 min) |
 | ./tmp/_memprof/ | S-20.6 heap harness (`main.go`), tree generator (`gen/`), RefList size probe (`rl/`), sort timing (`sortbench/`), heap profiles (`out/`) | 2027-01-02 | kept for re-check after the fix |
 | ~/amrta-m1/ (again) | 1 M-file tree + repo + cache for heap profiling (same place as I-7) | 2027-01-02 | removed |
+| ~/amrta-m1/ (third) | 2.5 M-file tree (≈ 10 GB) + partial repo/cache/runs of a stopped run, for the ADR-0008 re-measure | 2027-01-02 | kept until the timed run (ask before delete) |

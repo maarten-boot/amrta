@@ -2,6 +2,21 @@
 
 Results of performance runs against Spec S-20.4 / S-20.6. Newest first.
 
+## 2027-01-02 — ADR-0008 re-check, 1 M files (memory only)
+
+Same harness and tree as the heap profile below, after ADR-0008 (9be9403). The host was busy with
+other projects (load ≈ 8–10): **wall times invalid** (first 135.7 s, incremental 38.2 s), memory valid.
+This run still used the old harness without `RunDir` (run files in `$TMPDIR`); no effect on memory.
+
+| run | peak live heap before → after | max RSS before → after |
+|-----|-------------------------------|------------------------|
+| first backup | 322 → 182 MiB | 915 → 366 MiB (process) |
+| incremental, cache | 189 → 71 MiB | |
+
+The run's ID map (≈ 80 MB) is gone; the rest of the first-backup peak is mostly chunk buffers
+(≈ 128 MB, separate Plan item). Timed 1 M and 2.5 M runs (past the old ≈ 1.97 M RefList limit)
+wait for an idle host and user OK.
+
 ## 2027-01-02 — S-20.6 heap profile (1 M files)
 
 Harness `tmp/_memprof` (first backup + cached incremental, `backup.Run` with cache; heap profile at each
