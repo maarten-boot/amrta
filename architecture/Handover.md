@@ -13,10 +13,12 @@
   `--numeric-owner`; new `find`, `diff`.
 
 ## Waiting on user
-- Push (crosscheck docs + fixes commits).
-- Pick from suggestions I-1, I-2, I-7 (Crosscheck-2027-01-01-01 §5, Plan.md). I-3 done (batched
+- Push (I-3..I-7 commits).
+- Pick from suggestions I-1, I-2; new from I-7: S-20.6 memory gap (≈ 300 B/file live, needs
+  heap profile before M4) and cache path slower than parent fallback (Plan.md, Benchmarks 2027-01-02).
+- Done from Crosscheck-2027-01-01-01 §5: I-3 (batched
   `Missing` in backup workers, T-179). I-4 done (cache entries outside roots pruned after 30
-  unseen runs, T-180). I-5 done (restore "exists" errors: snapshot path only, CLI hint). I-6 done (README: excludes per run).
+  unseen runs, T-180). I-5 done (restore "exists" errors: snapshot path only, CLI hint). I-6 done (README: excludes per run). I-7 done (1 M files: incremental 14 s).
 - Xattr tests (T-155, T-169) skip locally (`./tmp` fuseblk); they ran on CI (coverage evidence).
 - Still open from M2: S-20.4 idle-host benchmark, GitHub settings, O-2/O-3/O-4.
 - Root-only paths (chown, mknod, `trusted.*`) tested only with faked euid; decide: CI container
@@ -46,3 +48,8 @@
 ## Read first
 CLAUDE.md, architecture/Crosscheck-2027-01-01-01.md, Plan.md (M3 section), adr/0007, Spec.md S-1/S-5/S-9, TestCases T-151–T-177,
 Benchmarks.md (top entry).
+
+## Gotcha: virtiofs
+`./tmp` is on a virtiofs share (reported as fuseblk). The host daemon holds a file handle per cached
+inode: ≈ 660 k new files exhaust it and then **every** new open on the share fails with EMFILE until
+the files are deleted. Large file-count runs go to local ext4 (user OK per run), e.g. `~/amrta-m1`.

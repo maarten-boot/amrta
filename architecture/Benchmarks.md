@@ -2,6 +2,30 @@
 
 Results of performance runs against Spec S-20.4 / S-20.6. Newest first.
 
+## 2027-01-02 — I-7 1 M files (S-20.4 incremental, S-20.6 memory)
+
+Tree: 1 000 000 files of 64–1024 random bytes in 1000 dirs (d00..d09/dNNNN, 1000 files each),
+518.6 MiB data, 3.9 GB on disk; written in 17.7 s by a 2-writer generator. Local ext4 on LVM (VM disk),
+6 vCPU, 15 GiB RAM, idle host (load 0.2–1.0), warm page cache (no root to drop it). Full mode,
+repo, key and cache on the same disk (`~/amrta-m1`, user OK: the virtiofs share behind `./tmp`
+ran out of host file handles at ≈ 660 k files and refused all new opens until the tree was deleted).
+Binary at 1dce939+docs.
+
+| run | wall | user | sys | max RSS |
+|-----|------|------|-----|---------|
+| first backup (1 M new chunks, 564 MiB added) | 35.8 s | 64.0 s | 30.8 s | 609 MiB |
+| incremental, cache (1 M unchanged) | 14.3 s | 20.0 s | 4.7 s | 483 MiB |
+| incremental, cache, again | 13.7 s | 21.1 s | 4.4 s | 473 MiB |
+| incremental, parent snapshot (cache deleted) | 11.3 s | 16.6 s | 3.4 s | 445 MiB |
+| `--no-cache` (reads all, 0 new chunks) | 37.8 s | 47.3 s | 30.0 s | 419 MiB |
+| incremental, cache, `GOMEMLIMIT=200MiB` (2 runs) | 13.2 / 15.1 s | 20.0 / 22.8 s | 4.1 / 4.5 s | 311 MiB |
+
+- S-20.4 incremental of 1 M unchanged files < 2 min: **met**, 14 s (≈ 8× margin). Cache 325 MiB, repo 871 MiB.
+- Parent-snapshot fallback is faster than the cache (11.3 vs 14 s): the cache path does a Pebble
+  lookup and a Put per file plus the prune scan; the parent path reads one tree per dir.
+- S-20.6 client < 512 MiB for 10 M files: **not met**. Even with `GOMEMLIMIT=200MiB` RSS stays
+  ≈ 311 MiB for 1 M files (≈ 300 B per file live), so 10 M files would need ≈ 3 GiB. Follow-up in Plan.md.
+
 ## 2027-01-01 — I-4 cache prune scan
 
 `BenchmarkPrune`: full scan of 100 000 entries (4 chunk refs each), none deleted: 106, 114, 107 ms.

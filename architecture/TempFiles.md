@@ -21,3 +21,6 @@ Root: `./tmp/` (project root, git-ignored)
 | ./tmp/e2e/ | manual CLI test (M2d) | 2026-12-31 | removed |
 | ./tmp/rbench/ | M3f restore/incremental benchmark (binaries, repo, restore target) | 2027-01-01 | removed |
 | ./tmp/xc/ | crosscheck 2027-01-01-01 logs, E2E repo and binary | 2027-01-01 | removed |
+| ./tmp/m1gen/ | 1 M-file tree generator (own go.mod; source in Benchmarks.md description) | 2027-01-02 | removed |
+| ./tmp/m1/ | first try of the 1 M tree: virtiofs host ran out of fds at ≈ 660 k files | 2027-01-02 | removed |
+| ~/amrta-m1/ | I-7 1 M-file benchmark on local ext4 (user OK, outside ./tmp): tree, repo, key, cache, binary, logs | 2027-01-02 | removed (rebuild < 1 min) |

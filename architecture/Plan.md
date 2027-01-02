@@ -102,7 +102,9 @@ Steps: M3a walker rules · M3b metadata · M3c change-during-read · M3d client 
 - [x] M3g `internal/browse` (Find pruned by pattern, Diff skipping equal subtree IDs); CLI `find [-s SNAP]... PATTERN...`, `diff A B`, `--json` (R-5, T-175–T-177).
 - [x] M3 crosscheck: Crosscheck-2027-01-01-01 — 148 pass, 2 skip (xattr, pass on CI), 0 fail.
 - [x] Crosscheck fixes (user OK 2027-01-01): M-1 S-1.1 text · M-2 S-1.3 text · M-3 restore to `/` needs `--yes` (T-178) · M-4 default policy enters existing dirs (T-167) · M-5 cache dir always skipped (T-164) · M-6 S-1.4/S-1.10 text · M-7 ADR-0007 R-4/K-1 text · `match` examples (T-127).
-- [ ] Suggestions I-1 root CI job · I-2 verbose CI tests · I-3 ~~batch per-chunk Missing~~ done (T-179) · I-4 ~~prune old cache generations~~ done (T-180) · I-5 ~~restore error text~~ done (T-167) · I-6 ~~README note on excludes~~ done · I-7 1 M-file benchmark.
+- [ ] Suggestions I-1 root CI job · I-2 verbose CI tests · I-3 ~~batch per-chunk Missing~~ done (T-179) · I-4 ~~prune old cache generations~~ done (T-180) · I-5 ~~restore error text~~ done (T-167) · I-6 ~~README note on excludes~~ done · I-7 ~~1 M-file benchmark~~ done (Benchmarks 2027-01-02: incremental 14 s, met).
+- [ ] S-20.6 memory gap (found by I-7): ≈ 300 B live per file, 1 M files ≈ 310–610 MiB RSS; target < 512 MiB for 10 M. Profile heap (refs map, dir entries, Pebble caches, in-flight budget) before M4.
+- [ ] Cache path slower than parent fallback at 1 M files (14 vs 11.3 s): profile Lookup/Put/prune.
 Original scope:
 - Walker, excludes, one-file-system (S-1.1–S-1.3).
 - Full metadata: xattrs, ACLs, hardlinks, sparse, specials (S-1.4–S-1.9).
